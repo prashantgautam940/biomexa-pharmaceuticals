@@ -104,9 +104,21 @@
     const hl = h('div'); hl.appendChild(h('h3', '', R.title));
     hl.appendChild(h('div', 'vp-report-sub', `${pr.patient?.name ? pr.patient.name + ' · ' : ''}${fmtD(R.period.from)} – ${R.status === 'completed' ? fmtD(R.period.to) : 'today'} · ${R.period.days} day${R.period.days === 1 ? '' : 's'}${R.status === 'ongoing' ? ' · treatment ongoing' : ''}`));
     head.appendChild(hl);
-    const btn = h('button', 'vp-print', '⬇ Download / print report'); btn.type = 'button';
-    btn.onclick = () => printReport(box.closest('.vp-root'));
-    head.appendChild(btn); box.appendChild(head);
+    // A real PDF from the server: opens on the Biomexa report page with View + Download on every phone
+    // (iPhone Safari blocks the print dialog). Printing the page stays available on computers.
+    const acts = h('div', 'vp-report-acts');
+    if (pr.reportUrl) {
+      const a = h('a', 'vp-print', '⬇ Download PDF report'); a.href = pr.reportUrl; a.target = '_blank'; a.rel = 'noopener';
+      acts.appendChild(a);
+      const pb = h('button', 'vp-print vp-print-alt', '🖨 Print'); pb.type = 'button';
+      pb.onclick = () => printReport(box.closest('.vp-root'));
+      acts.appendChild(pb);
+    } else {
+      const btn = h('button', 'vp-print', '⬇ Download / print report'); btn.type = 'button';
+      btn.onclick = () => printReport(box.closest('.vp-root'));
+      acts.appendChild(btn);
+    }
+    head.appendChild(acts); box.appendChild(head);
     if (R.status === 'ongoing') box.appendChild(h('div', 'vp-note', you ? 'Your treatment is still going on — this report updates with every reading. The final version is ready the day your last medicine course ends.' : 'Treatment still ongoing — this becomes the end-of-treatment report when the last course ends.'));
 
     const sum = h('ul', 'vp-summary'); for (const l of R.summary) sum.appendChild(h('li', '', l)); box.appendChild(sum);

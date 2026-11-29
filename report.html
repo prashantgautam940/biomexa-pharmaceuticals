@@ -66,6 +66,11 @@
     document.title = 'Your IVF treatment journey — Biomexa';
     $('title').firstChild.nodeValue = 'Your IVF treatment journey';
     $('sub').textContent = 'Biomexa IVF Care · keep it for your next consultation';
+  } else if (q.get('v') && q.get('v').split('.').length === 2 && /^[a-f0-9]{24}\.[a-f0-9]{24}$/.test(q.get('v'))) {
+    var vv = q.get('v').split('.');
+    path = '/api/vitals-report/' + vv[0] + '/' + vv[1] + '/Biomexa-treatment-report.pdf'; file = 'Biomexa-treatment-report.pdf'; login = 'login.html';
+    document.title = 'Your treatment report — Biomexa';
+    $('title').firstChild.nodeValue = 'Your treatment report';
   } else if (c.length === 3 && c.every(hex)) {
     path = '/api/course-report/' + c[0] + '/' + c[1] + '/' + c[2] + '/Biomexa-course-report.pdf'; file = 'Biomexa-course-report.pdf'; login = 'login.html';
   } else {

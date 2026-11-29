@@ -9,6 +9,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const reportCache = require('./report/cache');
+const { buildVitalsReportPdf } = require('./report/vitals-report');
 const { cleanVitals, toFahrenheit, normaliseEntry, checkVitalsDanger } = require('./vitals/calibration');
 const { summarizeAdherence, dedupeDoses } = require('./vitals/adherence');
 const { buildVitalsProgress } = require('./vitals/progress');
@@ -3125,8 +3126,27 @@ async function loadVitalsProgress(patient) {
     VitalsLog.find({ patientPhone: { $in: phones } }).sort({ recordedAt: 1 }).lean()
   ]);
   const pr = buildVitalsProgress({ patient, doses, vitalsLogs, now: new Date() });
+  if (patient._id) pr.reportUrl = `${BRAND_URL}/report.html?v=${patient._id}.${reportSig('vitals-report', patient._id)}`;
   return { patient: { name: patient.name, phone: patient.phone }, ...pr };
 }
+
+// Treatment analysis as a PDF — signed link, opened through report.html (view + download).
+app.get('/api/vitals-report/:pid/:sig/:file?', async (req, res) => {
+  try {
+    const { pid, sig } = req.params;
+    if (!/^[a-f0-9]{24}$/.test(pid) || sig !== reportSig('vitals-report', pid)) return res.status(404).send('Report not found');
+    const patient = await Patient.findById(pid).lean();
+    if (!patient) return res.status(404).send('Report not found');
+    // Cached for 10 minutes so view + download don't rebuild it; new readings show after that.
+    const buf = await reportCache.getPdf(`vitals:${pid}:${Math.floor(Date.now() / 600000)}`, async () => buildVitalsReportPdf({ patient, pr: await loadVitalsProgress(patient) }));
+    const file = `Biomexa-treatment-report-${String(patient.name || 'patient').trim().split(/\s+/)[0].replace(/[^A-Za-z0-9]+/g, '') || 'patient'}.pdf`;
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Length': buf.length, 'Content-Disposition': `${'download' in req.query ? 'attachment' : 'inline'}; filename="${file}"`, 'Cache-Control': 'private, no-store' });
+    res.send(buf);
+  } catch (err) {
+    console.log('❌ Treatment report PDF failed:', err.message);
+    res.status(500).send('Could not build the report right now — please try again.');
+  }
+});
 
 app.get('/api/patient/vitals-progress', auth, async (req, res) => {
   try {

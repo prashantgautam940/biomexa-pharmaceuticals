@@ -74,6 +74,12 @@
 .vp-root .vp-report h4 { font-size: 14px; margin: 16px 0 6px; }
 .vp-root .vp-print { background: #16336b; color: #fff; border: 0; border-radius: 9px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; width: auto; }
 .vp-root .vp-print:hover { background: #0f2552; }
+.vp-root .vp-report-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.vp-root a.vp-print { text-decoration: none; display: inline-flex; align-items: center; }
+.vp-root .vp-print-alt { background: #fff; color: #16336b; border: 1px solid #16336b; }
+.vp-root .vp-print-alt:hover { background: #eef2fa; }
+@media (max-width: 760px) { .vp-root .vp-print-alt { display: none; } .vp-root a.vp-print { justify-content: center; padding: 11px 16px; } }
+@media print { .vp-report-acts { display: none !important; } }
 .vp-root .vp-note { background: #f6f8fc; border-radius: 9px; padding: 9px 12px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
 .vp-root .vp-summary { list-style: none; display: grid; gap: 4px; }
 .vp-root .vp-summary li { font-size: 14px; padding-left: 14px; position: relative; }

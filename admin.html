@@ -196,7 +196,41 @@ tbody tr:hover { background: #f6f8fc !important; }
   .jr-box { max-width: none; padding: 0; }
   .jr-close, .jr-actions, .jr-noprint { display: none !important; }
 }
-@media (max-width: 600px) { .jr-box { padding: 18px 14px; } }
+.jr-back, .jr-box { overflow-x: hidden; }
+/* Patient list: one card per patient on phones (11 columns don't fit a phone screen). */
+@media (max-width: 760px) {
+  .table-wrap table.pt-table { min-width: 0 !important; }
+  .pt-table thead { display: none; }
+  .pt-table, .pt-table tbody, .pt-table tr, .pt-table td { display: block; width: 100%; box-sizing: border-box; }
+  .table-wrap:has(.pt-table) { background: transparent; border: 0; }
+  .pt-table tbody tr { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 6px 14px; margin-bottom: 12px; }
+  .pt-table td { position: relative; padding: 8px 0 8px 112px; border-bottom: 1px dashed var(--border); white-space: normal !important; overflow-wrap: anywhere; min-height: 36px; }
+  .pt-table td:last-child { border-bottom: 0; padding-left: 0; display: flex; gap: 8px; }
+  .pt-table td:last-child .jr-btn { flex: 1; padding: 10px; font-size: .9rem; }
+  .pt-table td::before { content: attr(data-label); position: absolute; left: 0; top: 10px; width: 104px; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); }
+  .pt-table td:last-child::before, .pt-table td.empty::before, .pt-table td.loading::before { content: none; }
+  .pt-table td.empty, .pt-table td.loading { padding-left: 0; }
+}
+.jr-sec th, .jr-sec td { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .jr-back { padding: 10px 8px; }
+  .jr-box { padding: 18px 14px; border-radius: 14px; }
+  .jr-box h2 { font-size: 1.1rem; }
+  .jr-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .jr-tile { padding: 10px 12px; }
+  .jr-tile .v { font-size: 1.15rem; }
+  .jr-sec { padding: 12px; }
+  /* Tables become one card per row: label on the left, value on the right. */
+  .jr-sec table, .jr-sec tbody, .jr-sec tr, .jr-sec td { display: block; width: 100%; box-sizing: border-box; }
+  .jr-sec thead { display: none; }
+  .jr-sec tr { border: 1px solid var(--border); border-radius: 10px; padding: 4px 10px; margin-bottom: 8px; }
+  .jr-sec td { border-bottom: 1px dashed var(--border); padding: 6px 0; }
+  .jr-sec td:last-child { border-bottom: 0; }
+  .jr-sec td[data-label] { position: relative; padding-left: 104px; min-height: 40px; }
+  .jr-sec td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 8px; width: 96px; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); line-height: 1.25; }
+  .jr-sec table.kv td:first-child { font-weight: 700; color: var(--text-muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; border-bottom: 0; padding-bottom: 0; }
+  .jr-actions .btn { flex: 1 1 100%; justify-content: center; }
+}
 </style>
 <link rel="stylesheet" href="css/biomexa-ui.css">
 <script src="js/biomexa-ui.js" defer></script>
@@ -529,7 +563,7 @@ tbody tr:hover { background: #f6f8fc !important; }
   </div>
 
   <div class="table-wrap">
-    <table>
+    <table class="pt-table">
       <thead>
         <tr>
           <th>ID</th>
@@ -1287,6 +1321,8 @@ function renderPatients(data) {
       '<td style="white-space:nowrap"><button class="jr-btn" onclick="openJourney(\'' + encodeURIComponent(p.phone) + '\')" title="Journey report and renewal reminder"><i class="fas fa-route"></i> Journey</button><button onclick="deletePatient(\'' + encodeURIComponent(p.phone) + '\', \'' + p.name.replace(/'/g, "\\'") + '\')" title="Delete this patient and all their data" style="padding:6px 10px;border:1px solid var(--danger);background:transparent;color:var(--danger);border-radius:6px;cursor:pointer;"><i class="fas fa-trash"></i></button></td>' +
     '</tr>';
   }).join('');
+  const heads = [...tb.closest('table').querySelectorAll('thead th')].map(th => th.textContent.trim());
+  tb.querySelectorAll('tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i]) td.setAttribute('data-label', heads[i]); }));
 }
 
 const jrEsc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1370,13 +1406,18 @@ function renderJourney(j) {
     '<div class="jr-grid">' + tiles + '</div>' +
     '<div class="jr-sec"><h3>Medicines & courses</h3>' + meds + '</div>' +
     '<div class="jr-sec"><h3>Vitals: first vs latest</h3>' + vitals + '</div>' +
-    '<div class="jr-sec"><h3>Payments, doctors & support</h3><table><tbody>' + other.join('') + '</tbody></table></div>' +
+    '<div class="jr-sec"><h3>Payments, doctors & support</h3><table class="kv"><tbody>' + other.join('') + '</tbody></table></div>' +
     '<div class="jr-sec"><h3>Renewal reminders sent</h3>' + rem + '</div>' +
     '<div class="jr-sec jr-noprint"><h3>WhatsApp the patient will get</h3>' +
       '<div style="font-size:.8rem;color:var(--text-muted);margin-bottom:8px">If they messaged Biomexa in the last 24 hours they get this full message; otherwise the approved renewal template with: “' + jrEsc(w.statusLine) + '” and the journey line “' + jrEsc(w.summaryLine) + '”.' + (w.templateConfigured ? '' : ' <b style="color:var(--danger)">MSG91_RENEWAL_TEMPLATE_NAME is not set, so patients outside the 24-hour window may not receive it.</b>') + '</div>' +
       '<div class="jr-wa">' + jrEsc(w.fullText) + '</div></div>' +
     '<div class="jr-actions"><button class="btn" id="jrSend" onclick="sendRenewalReminder()"><i class="fab fa-whatsapp"></i> Send renewal reminder</button><button class="btn ghost" onclick="window.print()"><i class="fas fa-print"></i> Print / save PDF</button></div>' +
   '</div>';
+  // Label every cell with its column name so the tables can turn into cards on phones.
+  document.querySelectorAll('#jrBody table').forEach(t => {
+    const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    if (heads.length) t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i]) td.setAttribute('data-label', heads[i]); }));
+  });
 }
 
 function sendRenewalReminder() {

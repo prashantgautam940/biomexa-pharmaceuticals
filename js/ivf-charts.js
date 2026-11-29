@@ -120,7 +120,9 @@
           const x = xOf(p.date) - bw / 2, y = yOf(p.v), base = yOf(lo), hh = Math.max(2, base - y), r = Math.min(4, bw / 2, hh);
           el('path', { d: `M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${base} Z`, fill: p.flagged ? C.flag : s.color, opacity: state.idx >= 0 && dates[state.idx] === p.date ? 0.75 : 1 }, svg);
           // label only the days that fell short, so missed doses stand out
-          if (p.v < 100) { const t = el('text', { x: x + bw / 2, y: Math.min(y, base - 2) - 6, 'text-anchor': 'middle', fill: C.ink, 'font-size': 11, 'font-weight': 700 }, svg); t.textContent = (opts.valueFmt || fmtNum)(p.v); }
+          // (only when each day has room for its label — on phones the bars are too narrow and the
+          // numbers ran into each other; tapping a bar still shows the exact value)
+          if (p.v < 100 && slot >= 34) { const t = el('text', { x: x + bw / 2, y: Math.min(y, base - 2) - 6, 'text-anchor': 'middle', fill: C.ink, 'font-size': 11, 'font-weight': 700 }, svg); t.textContent = (opts.valueFmt || fmtNum)(p.v); }
         }
       } else {
         for (const s of opts.series) {
