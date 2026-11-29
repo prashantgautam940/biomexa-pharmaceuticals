@@ -59,6 +59,33 @@ function buildVitalsReportPdf({ patient, pr }) {
       y += 4;
     };
 
+    // line chart: lines [{name, color, pts:[{date,v,flagged}]}], band {lo,hi} (target range)
+    const lineChart = (title, unit, lines, band) => {
+      const all = lines.flatMap(l => l.pts);
+      if (all.length < 2) return;
+      const ch = 66;
+      need(ch + 44);
+      txt(title, L, y, { bold: true, size: 10.5, color: TEXT });
+      let lx = Rx; lines.slice().reverse().forEach(l => { const w = doc.font('R').fontSize(8).widthOfString(l.name) + 16; lx -= w; doc.rect(lx, y + 4, 8, 3).fill(l.color); txt(l.name, lx + 11, y + 1, { size: 8, color: MUTED }); });
+      y += 18;
+      const dates = [...new Set(all.map(p => p.date))].sort();
+      const t0 = new Date(dates[0]).getTime(), t1 = Math.max(t0 + 864e5, new Date(dates[dates.length - 1]).getTime());
+      let lo = Math.min(...all.map(p => p.v), band ? band.lo : Infinity), hi = Math.max(...all.map(p => p.v), band ? band.hi : -Infinity);
+      const pad = (hi - lo) * .12 || 5; lo = Math.floor(lo - pad); hi = Math.ceil(hi + pad);
+      const cx0 = L + 34, cw = CW - 34;
+      const X = d => cx0 + cw * (new Date(d).getTime() - t0) / (t1 - t0), Y = v => y + ch - ch * (v - lo) / (hi - lo);
+      if (band) { doc.rect(cx0, Y(band.hi), cw, Y(band.lo) - Y(band.hi)).fill('#e9f6ee'); txt('target', Rx - 34, Y(band.hi) + 2, { size: 7, color: GREEN }); }
+      [lo, Math.round((lo + hi) / 2), hi].forEach(v => { doc.moveTo(cx0, Y(v)).lineTo(Rx, Y(v)).strokeColor(LINE).lineWidth(.5).stroke(); txt(String(v), L, Y(v) - 5, { size: 7.5, color: MUTED }); });
+      for (const l of lines) {
+        if (l.pts.length > 1) { doc.moveTo(X(l.pts[0].date), Y(l.pts[0].v)); l.pts.slice(1).forEach(p => doc.lineTo(X(p.date), Y(p.v))); doc.strokeColor(l.color).lineWidth(1.8).stroke(); }
+        l.pts.forEach(p => doc.circle(X(p.date), Y(p.v), 2.4).fill(p.flagged ? RED : l.color));
+      }
+      txt(fmtS(dates[0]), cx0, y + ch + 4, { size: 7.5, color: MUTED });
+      txt(fmtS(dates[dates.length - 1]), cx0, y + ch + 4, { size: 7.5, color: MUTED, width: cw, align: 'right' });
+      if (unit) txt(unit, cx0 + cw / 2 - 20, y + ch + 4, { size: 7.5, color: MUTED });
+      y += ch + 22;
+    };
+
     // ---- header
     doc.rect(0, 0, W, 6).fill(GREEN);
     try { doc.image(LOGO, L, 22, { height: 40 }); } catch { txt('BIOMEXA', L, 30, { bold: true, size: 16, color: NAVY }); }
@@ -99,7 +126,7 @@ function buildVitalsReportPdf({ patient, pr }) {
     if (pts.length) {
       section('Medicines taken each day');
       need(120);
-      const ch = 80, cx0 = L + 30, cw = CW - 30, bw = Math.max(1.5, Math.min(14, cw / pts.length - 1.5));
+      const ch = 64, cx0 = L + 30, cw = CW - 30, bw = Math.max(1.5, Math.min(14, cw / pts.length - 1.5));
       [0, 50, 100].forEach(v => { const yy = y + ch - ch * v / 100; doc.moveTo(cx0, yy).lineTo(Rx, yy).strokeColor(LINE).lineWidth(.6).stroke(); txt(v + '%', L, yy - 5, { size: 7.5, color: MUTED }); });
       pts.forEach((p, i) => {
         const x = cx0 + (i + .5) * (cw / pts.length) - bw / 2, hh = Math.max(1, ch * (p.v || 0) / 100);
@@ -108,6 +135,16 @@ function buildVitalsReportPdf({ patient, pr }) {
       txt(fmtS(pts[0].date), cx0, y + ch + 5, { size: 7.5, color: MUTED });
       txt(fmtS(pts[pts.length - 1].date), cx0, y + ch + 5, { size: 7.5, color: MUTED, width: cw, align: 'right' });
       y += ch + 24;
+    }
+
+    // ---- vitals charts
+    const S = pr.series || {}, vt = k => (R.vitals.find(v => v.key === k) || {}).target;
+    if ((S.bpSystolic || []).length > 1 || (S.glucose || []).length > 1 || (S.heartRate || []).length > 1) {
+      section('Your readings over time');
+      lineChart('Blood pressure', 'mmHg', [{ name: 'Top (systolic)', color: NAVY, pts: S.bpSystolic || [] }, { name: 'Bottom (diastolic)', color: '#6d8fd0', pts: S.bpDiastolic || [] }], vt('bpSystolic'));
+      lineChart('Blood sugar', 'mg/dL', [{ name: 'Sugar', color: '#b5367a', pts: S.glucose || [] }], vt('glucose'));
+      lineChart('Pulse', 'beats/min', [{ name: 'Pulse', color: '#d48a10', pts: S.heartRate || [] }], vt('heartRate'));
+      need(14); txt('Green band = usual target range.  Red dots = readings in a dangerous range.', L, y - 8, { size: 7.5, color: MUTED }); y += 6;
     }
 
     // ---- medicines
@@ -134,14 +171,14 @@ function buildVitalsReportPdf({ patient, pr }) {
     if (R.flaggedReadings.length) {
       section(`Readings in a dangerous range (${R.flaggedReadings.length})`);
       tableRows([{ h: 'Date', w: 80 }, { h: 'Time', w: 60 }, { h: 'Reason', w: CW - 140 }],
-        R.flaggedReadings.slice().reverse().slice(0, 30).map(f => [fmtS(f.date), f.time || '—', [f.reason, RED]]));
+        R.flaggedReadings.slice().reverse().slice(0, 8).map(f => [fmtS(f.date), f.time || '—', [f.reason, RED]]));
+      if (R.flaggedReadings.length > 8) { need(16); txt(`…and ${R.flaggedReadings.length - 8} more — all are listed in your Biomexa portal.`, L, y, { size: 8.5, color: MUTED }); y += 16; }
     }
 
     // ---- next
     section('What to do next');
     const steps = [
       R.status === 'completed' ? 'Show this report to your doctor at your next visit — it covers your whole treatment.' : 'Keep taking your medicines on time and reply TAKEN to each WhatsApp reminder.',
-      'Keep logging your readings on WhatsApp (for example: BP 130/85, sugar 140) so your doctor sees the trend.',
       R.flaggedReadings.length ? 'Some readings were in a dangerous range — please discuss them with your doctor soon.' : 'Contact your doctor straight away if you feel unwell or a reading is very high or low.',
       'Log in any time for your charts and reports: biomexapharmaceuticals.com/login.html'
     ];
