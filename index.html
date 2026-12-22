@@ -636,11 +636,118 @@
                 <a class="news-link" href="https://www.galgotiasuniversity.edu.in/p/MoU-signed-between-the-Department-of-Pharmacy-and-Biomexa-Pharmaceuticals" target="_blank" rel="noopener">Read the announcement on the Galgotias University website ↗</a>
             </div>
         </article>
-        <div class="achieve-grid fade-in">
-            <div class="achieve-item"><span class="achieve-icon">🤝</span><div><b>Academic partnership</b><p>MoU with the Department of Pharmacy, Galgotias University (Oct 2026)</p></div></div>
-            <div class="achieve-item"><span class="achieve-icon">💜</span><div><b>Biomexa IVF Care launched</b><p>Daily monitoring and WhatsApp support for IVF patients and centres (Oct 2026)</p></div></div>
-            <div class="achieve-item"><span class="achieve-icon">🎤</span><div><b>Presented at Galgotias University</b><p>Biomexa presented at the School of Medical and Allied Sciences (Dec 2026)</p></div></div>
+        <div class="ach3d fade-in" id="ach3d" aria-roledescription="carousel" aria-label="Biomexa achievements">
+            <div class="ach3d-stage">
+                <div class="ach3d-ring" id="ach3dRing">
+                <article class="ach3d-card">
+                    <div class="ach3d-img"><img src="images/news/mou-handshake.jpg" alt="Biomexa and Galgotias University faculty exchanging the signed MoU" loading="lazy"></div>
+                    <div class="ach3d-body">
+                        <div class="ach3d-meta"><span class="news-badge">Partnership</span>Oct 2026</div>
+                        <h3>MoU with Galgotias University</h3>
+                        <p>Collaborative research, internships and industrial training with the Department of Pharmacy, SMAS.</p>
+                    </div>
+                </article>
+                <article class="ach3d-card">
+                    <div class="ach3d-img"><img src="images/news/awareness-stage.jpg" alt="Prashant Kumar Gautam presenting Biomexa on stage at Galgotias University" loading="lazy"></div>
+                    <div class="ach3d-body">
+                        <div class="ach3d-meta"><span class="news-badge">Platform Awareness</span>Dec 2026</div>
+                        <h3>Biomexa on stage</h3>
+                        <p>Founder Prashant Kumar Gautam presented the Biomexa platform at the School of Medical and Allied Sciences.</p>
+                    </div>
+                </article>
+                <article class="ach3d-card">
+                    <div class="ach3d-img"><img src="images/news/awareness-talk.jpg" alt="Prashant Kumar Gautam explaining why Biomexa was built, at Galgotias University" loading="lazy"></div>
+                    <div class="ach3d-body">
+                        <div class="ach3d-meta"><span class="news-badge">Platform Awareness</span>Dec 2026</div>
+                        <h3>Why we built Biomexa</h3>
+                        <p>Patients forget medicines, IVF patients are alone between visits, and doctors can't see them. Biomexa closes that gap.</p>
+                    </div>
+                </article>
+                <article class="ach3d-card">
+                    <div class="ach3d-img"><img src="images/news/platform-live.jpg" alt="Biomexa AI pharmacist chat on WhatsApp" loading="lazy"></div>
+                    <div class="ach3d-body">
+                        <div class="ach3d-meta"><span class="news-badge">Milestone</span>Nov 2026</div>
+                        <h3>Biomexa platform live</h3>
+                        <p>AI pharmacist, WhatsApp dose reminders and a doctor dashboard, live at biomexapharmaceuticals.com.</p>
+                    </div>
+                </article>
+                <article class="ach3d-card">
+                    <div class="ach3d-img"><img src="images/news/ivf-care-launch.jpg" alt="Biomexa IVF Care patient day view with injections confirmed" loading="lazy"></div>
+                    <div class="ach3d-body">
+                        <div class="ach3d-meta"><span class="news-badge">Launch</span>Oct 2026</div>
+                        <h3>Biomexa IVF Care launched</h3>
+                        <p>Daily monitoring, injection reminders and WhatsApp check-ins for IVF patients and centres.</p>
+                    </div>
+                </article>
+                </div>
+            </div>
+            <div class="ach3d-controls">
+                <button type="button" class="ach3d-btn" id="ach3dPrev" aria-label="Previous achievement">‹</button>
+                <div class="ach3d-dots" id="ach3dDots"></div>
+                <button type="button" class="ach3d-btn" id="ach3dNext" aria-label="Next achievement">›</button>
+            </div>
         </div>
+        <script>
+        (function () {
+            var ring = document.getElementById('ach3dRing');
+            if (!ring) return;
+            var cards = Array.prototype.slice.call(ring.querySelectorAll('.ach3d-card'));
+            var n = cards.length, step = 360 / n, angle = 0, target = 0, paused = false, dragX = null, dragStart = 0;
+            var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var dotsEl = document.getElementById('ach3dDots');
+            cards.forEach(function (c, i) {
+                var d = document.createElement('button'); d.type = 'button'; d.className = 'ach3d-dot';
+                d.setAttribute('aria-label', 'Show achievement ' + (i + 1));
+                d.addEventListener('click', function () { goTo(i); });
+                dotsEl.appendChild(d);
+            });
+            var dots = dotsEl.querySelectorAll('.ach3d-dot');
+            function radius() {
+                var w = cards[0].offsetWidth || 300;
+                return Math.round((w / 2) / Math.tan(Math.PI / n)) + 40;
+            }
+            function layout() {
+                var r = radius();
+                cards.forEach(function (c, i) { c.style.transform = 'rotateY(' + (i * step) + 'deg) translateZ(' + r + 'px)'; });
+                ring.style.setProperty('--r', r + 'px');
+            }
+            function render() {
+                var r = radius();
+                ring.style.transform = 'translateZ(' + (-r) + 'px) rotateY(' + (-angle) + 'deg)';
+                var front = ((Math.round(angle / step) % n) + n) % n;
+                cards.forEach(function (c, i) {
+                    var diff = Math.abs((((i * step - angle) % 360) + 540) % 360 - 180);
+                    c.style.opacity = (0.35 + 0.65 * Math.max(0, Math.cos(diff * Math.PI / 180))).toFixed(2);
+                    c.classList.toggle('is-front', i === front);
+                    c.setAttribute('aria-hidden', i === front ? 'false' : 'true');
+                });
+                dots.forEach(function (d, i) { d.classList.toggle('active', i === front); });
+            }
+            function goTo(i) { var cur = Math.round(target / step); var k = ((i - cur) % n + n) % n; if (k > n / 2) k -= n; target = (cur + k) * step; }
+            document.getElementById('ach3dPrev').addEventListener('click', function () { target = (Math.round(target / step) - 1) * step; });
+            document.getElementById('ach3dNext').addEventListener('click', function () { target = (Math.round(target / step) + 1) * step; });
+            var root = document.getElementById('ach3d');
+            root.addEventListener('mouseenter', function () { paused = true; });
+            root.addEventListener('mouseleave', function () { paused = false; });
+            root.addEventListener('pointerdown', function (e) { dragX = e.clientX; dragStart = target; paused = true; });
+            window.addEventListener('pointermove', function (e) { if (dragX !== null) target = dragStart - (e.clientX - dragX) * 0.3; });
+            window.addEventListener('pointerup', function () { if (dragX !== null) { dragX = null; target = Math.round(target / step) * step; paused = false; } });
+            var last = 0, hold = 0;
+            function tick(t) {
+                var dt = last ? Math.min(64, t - last) : 16; last = t;
+                if (!paused && !reduce && dragX === null) {
+                    hold += dt;
+                    if (hold > 3200) { hold = 0; target = (Math.round(target / step) + 1) * step; }
+                } else hold = 0;
+                angle += (target - angle) * Math.min(1, dt / 160);
+                render();
+                requestAnimationFrame(tick);
+            }
+            layout(); render();
+            window.addEventListener('resize', function () { layout(); render(); });
+            requestAnimationFrame(tick);
+        })();
+        </script>
     </section>
 
     <!-- CTA Section -->
