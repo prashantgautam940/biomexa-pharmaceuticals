@@ -422,3 +422,30 @@
 .achieve-item b { color: #13213d; display: block; margin-bottom: .25rem; }
 .achieve-item p { color: #5b6b86; font-size: .9rem; line-height: 1.5; margin: 0; }
 @media (max-width: 860px) { .news-card { grid-template-columns: 1fr; } .achieve-grid { grid-template-columns: 1fr; } }
+
+/* ---- Achievements: 3D rotating carousel ---- */
+.ach3d { max-width: 1100px; margin: 2.5rem auto 0; user-select: none; touch-action: pan-y; }
+.ach3d-stage { perspective: 1400px; height: 440px; position: relative; overflow: hidden; }
+.ach3d-ring { position: absolute; left: 50%; top: 20px; width: 0; height: 0; transform-style: preserve-3d; will-change: transform; }
+.ach3d-card { position: absolute; width: 300px; left: -150px; top: 0; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 14px 34px rgba(19,33,61,.12); border: 1px solid #e4e9f2; backface-visibility: hidden; transition: box-shadow .3s; cursor: grab; }
+.ach3d-card.is-front { box-shadow: 0 22px 48px rgba(19,128,74,.22); border-color: #bfe8d2; }
+.ach3d-img { height: 190px; background: #eef1f6; overflow: hidden; }
+.ach3d-img img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.ach3d-body { padding: 1rem 1.15rem 1.2rem; }
+.ach3d-meta { white-space: nowrap; font-size: .8rem; color: #5b6b86; display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.ach3d-body h3 { font-size: 1.08rem; color: #13213d; margin: 0 0 .4rem; line-height: 1.3; }
+.ach3d-body p { font-size: .88rem; color: #5b6b86; line-height: 1.5; margin: 0; }
+.ach3d-controls { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: .5rem; }
+.ach3d-btn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid #d4dbe7; background: #fff; color: #13213d; font-size: 1.5rem; line-height: 1; cursor: pointer; box-shadow: 0 4px 12px rgba(19,33,61,.08); }
+.ach3d-btn:hover { border-color: #13804a; color: #13804a; }
+.ach3d-dots { display: flex; gap: .45rem; }
+.ach3d-dot { flex: none; min-width: 0; min-height: 0; line-height: 0; width: 9px; height: 9px !important; border-radius: 99px; border: 0; background: #cfd7e4; cursor: pointer; padding: 0; transition: width .25s, background .25s; }
+.ach3d-dot.active { width: 26px; background: #13804a; }
+@media (max-width: 600px) {
+  .ach3d-stage { height: 420px; perspective: 900px; }
+  .ach3d-card { width: 250px; left: -125px; }
+  .ach3d-img { height: 165px; }
+  .ach3d-meta .news-badge { font-size: .68rem; }
+}
+@media (prefers-reduced-motion: reduce) { .ach3d-ring { transition: none; } }
+.ach3d-dots button.ach3d-dot { min-height: 0 !important; min-width: 0 !important; height: 9px !important; padding: 0 !important; }
