@@ -580,7 +580,7 @@ function runEffectivenessAnalysis() {
       const recs = (d.top_recommendations || []).map(r => `<li>${r}</li>`).join('');
       const vitalsNote = data.usedRealVitals
         ? '<span style="color:var(--success);">✓ Using real WhatsApp-logged vitals</span>'
-        : '<span style="color:var(--accent);">⚠ No vitals logged — effectiveness can't be judged yet. The risk label is based on adherence only.</span>';
+        : '<span style="color:var(--accent);">⚠ No vitals logged — effectiveness cannot be judged yet. The risk label is based on adherence only.</span>';
       box.innerHTML = `
         <div style="font-size:0.72rem;margin-bottom:10px;">${vitalsNote}</div>
         <div style="display:flex;gap:16px;margin-bottom:12px;flex-wrap:wrap;">
