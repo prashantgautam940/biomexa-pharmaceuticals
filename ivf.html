@@ -469,10 +469,10 @@ function renderCheckinState() {
 
 $('checkinForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const bp = $('cBp').value.match(/(\d{2,3})\s*[\/\\-]\s*(\d{2,3})/);
+  const bp = $('cBp').value.match(/^\D*(\d{2,3})\s*[\/\\\s-]\s*(\d{2,3})(?!\d)/);
   const body = {
     weightKg: $('cWeight').value, temperatureF: $('cTemp').value, heartRate: $('cPulse').value, abdominalGirthCm: $('cGirth').value,
-    bpSystolic: bp?.[1], bpDiastolic: bp?.[2],
+    bpSystolic: bp?.[1] ?? ($('cBp').value.trim() || undefined), bpDiastolic: bp?.[2], // unreadable BP is sent on so the server asks, not dropped
     painScore: radio('pain'), bloating: radio('bloating'), nausea: radio('nausea'), bleeding: radio('bleeding'), mood: radio('mood'),
     breathlessness: $('cBreath').checked, reducedUrine: $('cUrine').checked, headache: $('cHead').checked, injectionSiteReaction: $('cSite').checked,
     notes: $('cNotes').value

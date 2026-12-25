@@ -26,6 +26,7 @@ function analyseJourney(input) {
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const taken = rows.filter(r => r.outcome === 'taken').length, due = rows.length, missed = due - taken;
   const pct = pctOf(taken, due);
+  const notReminded = rows.filter(r => r.notReminded).length;
 
   // Per day
   const byDay = new Map();
@@ -37,14 +38,21 @@ function analyseJourney(input) {
   const days = [...byDay.values()];
   const perfectDays = days.filter(d => d.taken === d.due).length;
   // Longest run of days with every dose taken
-  let streak = 0, best = 0;
-  for (const d of days) { if (d.taken === d.due) { streak++; best = Math.max(best, streak); } else streak = 0; }
+  // (calendar days in a row — a day with no dose recorded breaks the run)
+  const dayNum = s => Math.round(Date.parse(s + 'T00:00:00Z') / 864e5);
+  let streak = 0, best = 0, prevDay = null;
+  for (const d of days) {
+    const n = dayNum(d.date);
+    streak = d.taken === d.due ? (prevDay !== null && n - prevDay === 1 ? streak + 1 : 1) : 0;
+    best = Math.max(best, streak); prevDay = n;
+  }
 
   // Per week (week 1 = first 7 days of the course)
   const weeks = [];
-  days.forEach((d, i) => {
-    const w = Math.floor(i / 7);
-    weeks[w] = weeks[w] || { label: `Week ${w + 1}`, from: d.date, to: d.date, taken: 0, due: 0 };
+  days.forEach(d => {
+    const n = Math.floor((dayNum(d.date) - dayNum(days[0].date)) / 7);
+    let w = weeks.findIndex(x => x.n === n); if (w < 0) w = weeks.length;
+    weeks[w] = weeks[w] || { n, label: `Week ${n + 1}`, from: d.date, to: d.date, taken: 0, due: 0 };
     weeks[w].to = d.date; weeks[w].taken += d.taken; weeks[w].due += d.due;
   });
   weeks.forEach(w => { w.pct = pctOf(w.taken, w.due); });
@@ -78,7 +86,7 @@ function analyseJourney(input) {
   const trend = p1 === null || p2 === null || days.length < 4 ? 'steady' : p2 - p1 >= 10 ? 'improved' : p1 - p2 >= 10 ? 'dropped' : 'steady';
 
   const level = pct === null ? 'none' : pct >= 90 ? 'excellent' : pct >= 80 ? 'good' : pct >= 60 ? 'fair' : 'low';
-  return { rows, taken, missed, due, pct, days, perfectDays, bestStreak: best, weeks, times, hardestDay, bp, sugar, hr, trend, p1, p2, level };
+  return { rows, taken, missed, due, pct, notReminded, days, perfectDays, bestStreak: best, weeks, times, hardestDay, bp, sugar, hr, trend, p1, p2, level };
 }
 
 const LEVEL = {
@@ -97,7 +105,8 @@ function narrative(input, a) {
   const length = a.days.length;
   out.push(`Hi ${first}, this report tells the story of your ${m.durationDays ? m.durationDays + '-day ' : ''}course of ${m.name}${m.dosage ? ' (' + m.dosage + ')' : ''}, from ${fmtDate(m.startDate)} to ${fmtDate(m.completedAt || m.endDate)}. ${m.stoppedByPatient ? 'You stopped this medicine on Biomexa before the planned end, so this covers the days you were on it.' : 'Your course is now complete and its reminders have stopped.'}`);
   if (a.due) {
-    out.push(`Over ${length} day${length === 1 ? '' : 's'}, ${a.due} dose${a.due === 1 ? ' was' : 's were'} due. You confirmed ${a.taken} and missed ${a.missed} — an adherence of ${a.pct}%. ${LEVEL[a.level].line}`);
+    out.push(`Over ${length} day${length === 1 ? '' : 's'}, ${a.due} dose${a.due === 1 ? ' was' : 's were'} due. You confirmed ${a.taken}, and ${a.missed} ${a.missed === 1 ? 'was' : 'were'} missed or not confirmed — an adherence of ${a.pct}%. ${LEVEL[a.level].line}`);
+    if (a.notReminded) out.push(`${a.notReminded} of the ${a.missed} dose${a.missed === 1 ? '' : 's'} counted as missed had no WhatsApp reminder sent. If you took ${a.notReminded === 1 ? 'it' : 'any of them'}, tell your doctor — your real figure is higher than ${a.pct}%.`);
     const streakTxt = a.bestStreak >= 2 ? ` Your longest run was ${a.bestStreak} days in a row without missing a single dose.` : '';
     out.push(`On ${a.perfectDays} of ${length} days you took every dose.${streakTxt}`);
     if (a.trend === 'improved') out.push(`You got better as the course went on — from ${a.p1}% in the first half to ${a.p2}% in the second half. Well done for building the habit.`);
@@ -113,11 +122,11 @@ function narrative(input, a) {
   if (a.bp) {
     const f = a.bp.first, l = a.bp.last;
     const ch = l.sys - f.sys;
-    out.push(`Blood pressure: you logged ${a.bp.count} reading${a.bp.count === 1 ? '' : 's'}. It went from ${f.sys}/${f.dia} on ${fmtDate(f.at)} to ${l.sys}/${l.dia} on ${fmtDate(l.at)}${a.bp.count > 1 ? (ch <= -5 ? ' — lower by ' + Math.abs(ch) + ' (top number).' : ch >= 5 ? ' — higher by ' + ch + ' (top number). Please show this to your doctor.' : ' — about the same.') : '.'} A healthy target for most adults is below 140/90 (your doctor may set a different one).`);
+    out.push(`Blood pressure: you logged ${a.bp.count} reading${a.bp.count === 1 ? '' : 's'}. It ${a.bp.count > 1 ? `went from ${f.sys}/${f.dia} on ${fmtDate(f.at)} to ${l.sys}/${l.dia}` : `was ${l.sys}/${l.dia}`} on ${fmtDate(l.at)}${a.bp.count > 1 ? (ch <= -5 ? ' — lower by ' + Math.abs(ch) + ' (top number).' : ch >= 5 ? ' — higher by ' + ch + ' (top number). Please show this to your doctor.' : ' — about the same.') : '.'} A healthy target for most adults is below 140/90 (your doctor may set a different one).`);
   }
   if (a.sugar) {
     const f = a.sugar.first, l = a.sugar.last, ch = l.glucose - f.glucose;
-    out.push(`Blood sugar: ${a.sugar.count} reading${a.sugar.count === 1 ? '' : 's'}, from ${f.glucose} mg/dL on ${fmtDate(f.at)} to ${l.glucose} mg/dL on ${fmtDate(l.at)}${a.sugar.count > 1 ? (ch <= -10 ? ' — lower by ' + Math.abs(ch) + ' mg/dL.' : ch >= 10 ? ' — higher by ' + ch + ' mg/dL. Please show this to your doctor.' : ' — about the same.') : '.'}`);
+    out.push(`Blood sugar: ${a.sugar.count} reading${a.sugar.count === 1 ? '' : 's'}, ${a.sugar.count > 1 ? `from ${f.glucose} mg/dL on ${fmtDate(f.at)} to ` : ''}${l.glucose} mg/dL on ${fmtDate(l.at)}${a.sugar.count > 1 ? (ch <= -10 ? ' — lower by ' + Math.abs(ch) + ' mg/dL.' : ch >= 10 ? ' — higher by ' + ch + ' mg/dL. Please show this to your doctor.' : ' — about the same.') : '.'}`);
   }
   if (!a.bp && !a.sugar) out.push('You didn\'t log any BP or sugar readings during this course. Next time, send your readings on WhatsApp (for example "BP 130/85" or "sugar 140") — your report will then show how your body responded to the medicine.');
   return out;

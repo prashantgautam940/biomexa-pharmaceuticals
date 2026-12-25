@@ -16,8 +16,9 @@ const {
   IvfCenter, IvfCycle, IvfMedication, IvfDose, IvfDailyLog, IvfReport, IvfConsult, IvfMessage, IvfAlert, IvfPregnancy
 } = require('./models');
 const { evaluateDailyLog, SEVERITY_RANK, maxSeverity } = require('./redflags');
-const { buildProgress } = require('./progress');
-const { buildIvfJourneyPdf, analyseIvfJourney } = require('./journey-report');
+const { buildProgress, cycleEnd } = require('./progress');
+const { VALUE_LIMITS, keyForTest, valuesFromResults } = require('./lab-values');
+const { buildIvfJourneyPdf, analyseIvfJourney, pregnancyDatesApply } = require('./journey-report');
 const reportCache = require('../report/cache');
 const { evaluatePregnancy, gaLabel: pregGaLabel, gaOn: pregGaOn } = require('./pregnancy');
 
@@ -287,17 +288,23 @@ function parseCheckinText(raw) {
     [/\b(?:saans|sans)\s*(?:phool\w*|fool\w*|lene me (?:dikkat|taklif)|ki (?:dikkat|taklif))/g, 'breathless'], [/\b(?:peshab|pesab|urine)\s*(?:kam|kum)\b/g, 'less urine'],
     [/\bkhoon\b/g, 'bleeding'], [/\bthoda\b/g, 'mild'], [/\bbahut\b|\bjyada\b|\bzyada\b/g, 'severe'], [/\b(?:kamar|pet)\s*(?:ka|ki|ko|me)?\s*naap\b/g, 'waist'], [/\bnahi\b|\bnahin\b/g, 'no']];
   let src = String(raw || '').toLowerCase(); for (const [re, en] of HI) src = src.replace(re, en);
+  src = src.replace(/(\d{2,3}),(\d)(?=\s*(?:kg|lb|°|f\b|c\b))/g, '$1.$2'); // 61,5 kg
   const t = ' ' + src.replace(/[,;]+/g, ' ').replace(/\s+/g, ' ') + ' ';
   const n = (re, min, max) => { const m = t.match(re); if (!m) return undefined; const v = parseFloat(m[1]); return v >= min && v <= max ? v : undefined; };
   const vitals = {}, symptoms = {};
-  vitals.weightKg = n(/\b(?:w|wt|weight)\s*[:=-]?\s*(\d{2,3}(?:\.\d+)?)/, 30, 200) ?? n(/(\d{2,3}(?:\.\d+)?)\s*kgs?\b/, 30, 200);
-  let temp = n(/\b(?:t|temp|temperature|fever)\s*[:=-]?\s*(\d{2,3}(?:\.\d+)?)/, 30, 110) ?? n(/(\d{2,3}(?:\.\d+)?)\s*°?\s*(?:f|c)\b/, 30, 110);
+  vitals.weightKg = n(/\b(?:w|wt|weight)\s*(?:is\s*)?[:=-]?\s*(\d{2,3}(?:\.\d+)?)(?![\d.]|\s*(?:lb|pound))/, 30, 200) ?? n(/(?<![\d.])(\d{2,3}(?:\.\d+)?)\s*kgs?\b/, 30, 200);
+  const lb = n(/(?<![\d.])(\d{2,3}(?:\.\d+)?)\s*(?:lbs?|pounds?)\b/, 66, 440);
+  if (vitals.weightKg === undefined && lb !== undefined) vitals.weightKg = +(lb * 0.45359).toFixed(1);
+  let temp = n(/\b(?:t|temp|temperature|fever)\s*(?:is\s*)?[:=-]?\s*(\d{2,3}(?:\.\d+)?)(?![\d.])/, 30, 110) ?? n(/(\d{2,3}(?:\.\d+)?)\s*°?\s*(?:f|c)\b/, 30, 110);
   if (temp !== undefined && temp < 45) temp = +(temp * 9 / 5 + 32).toFixed(1);
   if (temp !== undefined && temp >= 90) vitals.temperatureF = temp;
-  const bp = t.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
-  if (bp && +bp[1] >= 60 && +bp[1] <= 260 && +bp[2] >= 30 && +bp[2] <= 160) { vitals.bpSystolic = +bp[1]; vitals.bpDiastolic = +bp[2]; }
-  vitals.heartRate = n(/\b(?:pulse|hr|heart rate)\s*[:=-]?\s*(\d{2,3})/, 30, 220);
-  vitals.abdominalGirthCm = n(/\b(?:girth|waist|tummy|abdomen)\s*[:=-]?\s*(\d{2,3}(?:\.\d+)?)/, 40, 200);
+  // The first pair that can be a BP — "pain 10/10, BP 118/76" used to lose the BP.
+  const bp = [...t.matchAll(/(?<!\d)(\d{2,3})\s*\/\s*(\d{2,3})(?!\d)/g)].find(m => +m[1] >= 60 && +m[1] <= 260 && +m[2] >= 30 && +m[2] <= 160 && +m[1] > +m[2]);
+  if (bp) { vitals.bpSystolic = +bp[1]; vitals.bpDiastolic = +bp[2]; }
+  vitals.heartRate = n(/\b(?:pulse|hr|heart rate)\s*(?:is\s*)?[:=-]?\s*(\d{2,3})(?!\d)/, 30, 220);
+  vitals.abdominalGirthCm = n(/\b(?:girth|waist|tummy|abdomen)\s*(?:is\s*)?[:=-]?\s*(\d{2,3}(?:\.\d+)?)(?![\d.]|\s*(?:in\b|inch|"))/, 40, 200);
+  const inches = n(/\b(?:girth|waist|tummy|abdomen)\s*(?:is\s*)?[:=-]?\s*(\d{2,3}(?:\.\d+)?)\s*(?:in\b|inch|")/, 16, 79);
+  if (vitals.abdominalGirthCm === undefined && inches !== undefined) vitals.abdominalGirthCm = +(inches * 2.54).toFixed(1);
   symptoms.painScore = n(/\b(?:pain|p)\s*[:=-]?\s*(\d{1,2})(?:\s*\/\s*10)?\b/, 0, 10);
   const bl = t.match(/\b(no|none|mild|moderate|severe|bad|heavy)\s+bloat/) || t.match(/\bbloat\w*\s*[:=-]?\s*(no|none|mild|moderate|severe|bad|heavy)\b/);
   if (bl) symptoms.bloating = { no: 'none', none: 'none', mild: 'mild', moderate: 'moderate', severe: 'severe', bad: 'severe', heavy: 'severe' }[bl[1]];
@@ -514,21 +521,7 @@ const reportListFields = '-files.fileData';
 
 // =====================================================================================
 // ---------- report results ----------
-// Graph-linked values and their sane limits (anything outside is ignored for graphs).
-const VALUE_LIMITS = { amh: [0, 50], fsh: [0, 200], lh: [0, 200], estradiol: [0, 20000], progesterone: [0, 500], betaHcg: [0, 500000], follicleCountLeft: [0, 60], follicleCountRight: [0, 60], leadFollicleMm: [0, 40], endometriumMm: [0, 30] };
-const RESULT_KEYS = [
-  ['fsh', /\bfsh\b|follicle[\s-]*stimulating/i],
-  ['amh', /anti[\s-]*m[uü]ll|\bamh\b/i],
-  ['lh', /\blh\b|luteini[sz]ing/i],
-  ['estradiol', /estradiol|oestradiol|\be2\b/i],
-  ['progesterone', /progesterone|\bp4\b/i],
-  ['betaHcg', /\bhcg\b|chorionic/i],
-  ['endometriumMm', /endometri/i],
-  ['leadFollicleMm', /(lead|leading|dominant|largest)\s+follicle/i],
-  ['follicleCountLeft', /\bleft\b.*\b(follicles?|afc)\b|\b(follicles?|afc)\b.*\bleft\b/i],
-  ['follicleCountRight', /\bright\b.*\b(follicles?|afc)\b|\b(follicles?|afc)\b.*\bright\b/i]
-];
-const keyForTest = name => (RESULT_KEYS.find(([, re]) => re.test(name || '')) || [''])[0];
+// Graph-linked values, their limits and unit conversion live in ./lab-values.js.
 // Starting rows when the AI could not read the report (or for a blank report of that type).
 const REPORT_TEMPLATES = {
   hormone_blood_test: [['AMH', 'ng/mL'], ['FSH', 'IU/L'], ['LH', 'IU/L'], ['Estradiol (E2)', 'pg/mL'], ['Progesterone (P4)', 'ng/mL'], ['TSH', 'µIU/mL'], ['Prolactin', 'ng/mL']],
@@ -548,16 +541,6 @@ function cleanResults(list) {
     return { name, value: clip(x && x.value, 60), unit: clip(x && x.unit, 30), refRange: clip(x && x.refRange, 120),
       flag: ['high', 'low', 'abnormal', 'normal'].includes(x && x.flag) ? x.flag : '', key };
   }).filter(x => x.name && x.value);
-}
-function valuesFromResults(results) {
-  const out = {};
-  for (const r of results) {
-    if (!r.key || out[r.key] !== undefined) continue;
-    const m = String(r.value).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
-    const n = m ? Number(m[0]) : NaN; const [lo, hi] = VALUE_LIMITS[r.key];
-    if (Number.isFinite(n) && n >= lo && n <= hi && (!/Count/.test(r.key) || Number.isInteger(n))) out[r.key] = n;
-  }
-  return out;
 }
 const resultLine = r => `${r.flag === 'high' ? '⬆️ ' : r.flag === 'low' ? '⬇️ ' : r.flag === 'abnormal' ? '⚠️ ' : '• '}${r.name}: ${r.value}${r.unit ? ' ' + r.unit : ''}${r.refRange ? ` (normal ${r.refRange})` : ''}`;
 async function extractInto(reportId, files) {
@@ -619,7 +602,7 @@ async function ivfJourneyInput(cycle) {
   const [progress, meds, doses, reports, consults, preg, doctor] = await Promise.all([
     buildProgress(cycle),
     IvfMedication.find({ cycleId: id }).sort({ isTrigger: 1, startDate: 1, createdAt: 1 }).lean(),
-    IvfDose.find({ cycleId: id, scheduledAt: { $lte: new Date() } }).select('medicationId status').lean(),
+    IvfDose.find({ cycleId: id, scheduledAt: { $lte: cycleEnd(cycle) || new Date() } }).select('medicationId status').lean(),
     IvfReport.find({ cycleId: id, reviewStatus: 'reviewed' }).select('title reportDate category doctorFindings doctorAdvice reviewedAt uploadedAt').sort({ reviewedAt: 1 }).lean(),
     IvfConsult.find({ cycleId: id, status: 'completed' }).select('scheduledAt mode doctorSummary createdAt').sort({ scheduledAt: 1 }).lean(),
     IvfPregnancy.findOne({ cycleId: id }).lean(),
@@ -632,8 +615,9 @@ async function ivfJourneyInput(cycle) {
   }
   let pregnancy = null;
   if (preg) {
-    const ga = pregGaOn(preg, D.localDateStr(new Date()));
-    pregnancy = { gaLabel: Number.isFinite(ga) ? pregGaLabel(ga) : null, edd: evaluatePregnancy(preg).edd || null,
+    // Weeks and a due date only while the pregnancy is ongoing — never after a negative result or a loss.
+    const show = pregnancyDatesApply(cycle.outcome), ga = pregGaOn(preg, D.localDateStr(new Date()));
+    pregnancy = { gaLabel: show && Number.isFinite(ga) ? pregGaLabel(ga) : null, edd: show ? evaluatePregnancy(preg).edd || null : null,
       sharedNotes: (preg.sharedNotes || []).map(n => ({ text: n.text, by: n.by, at: n.at })) };
   }
   return {
@@ -862,6 +846,13 @@ function mount(app, deps) {
     };
     // Accept °C as well — anything under 45 is clearly Celsius.
     if (!vitals.temperatureF && num(b.temperatureF, 30, 45)) vitals.temperatureF = +(Number(b.temperatureF) * 9 / 5 + 32).toFixed(1);
+    // Say so when a number can't be right, instead of dropping it and answering "Saved".
+    const sent = k => b[k] !== undefined && b[k] !== null && String(b[k]).trim() !== '';
+    const bad = [['weightKg', 'weight'], ['temperatureF', 'temperature'], ['bpSystolic', 'top BP number'], ['bpDiastolic', 'bottom BP number'], ['heartRate', 'pulse'], ['abdominalGirthCm', 'waist'], ['painScore', 'pain score']]
+      .filter(([k]) => sent(k) && (k === 'painScore' ? num(b.painScore, 0, 10) : vitals[k]) === undefined).map(([, label]) => label);
+    if (sent('bpSystolic') !== sent('bpDiastolic')) bad.push('BP (both numbers are needed, e.g. 120/80)');
+    else if (vitals.bpSystolic && vitals.bpDiastolic >= vitals.bpSystolic) bad.push('BP (the top number should be higher)');
+    if (bad.length) return res.status(400).json({ message: `Please check: ${bad.join(', ')}. Nothing was saved yet.` });
     const symptoms = {
       painScore: num(b.painScore, 0, 10),
       bloating: oneOf(b.bloating, ['none', 'mild', 'moderate', 'severe'], undefined),
@@ -882,8 +873,9 @@ function mount(app, deps) {
   app.get(`${R}/pregnancy`, auth, withCycle(async (req, res, cycle) => {
     const p = await IvfPregnancy.findOne({ cycleId: String(cycle._id) }).lean();
     if (!p) return res.json({ pregnancy: null });
-    const today = D.localDateStr(new Date()), ga = pregGaOn(p, today);
-    const ev = evaluatePregnancy(p);
+    const show = pregnancyDatesApply(cycle.outcome);
+    const today = D.localDateStr(new Date()), ga = show ? pregGaOn(p, today) : null;
+    const ev = show ? evaluatePregnancy(p) : { edd: null };
     res.json({ pregnancy: { gaToday: ga, gaTodayLabel: pregGaLabel(ga), edd: ev.edd, nextHcgDate: p.nextHcgDate, nextScanDate: p.nextScanDate,
       hcgTests: (p.hcgTests || []).map(t => ({ date: t.date })), scanDates: (p.scans || []).map(s => s.date),
       sharedNotes: (p.sharedNotes || []).slice().reverse() } });

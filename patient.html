@@ -1500,7 +1500,8 @@ html { scroll-padding-top: 80px; }
 
     function renderTreatmentReport(r) {
       const content = document.getElementById('reportContent');
-      const scoreColor = r.effectiveness_score >= 70 ? '#34d399' : r.effectiveness_score >= 40 ? '#fbbf24' : '#f87171';
+      const hasScore = r.effectiveness_score !== null && r.effectiveness_score !== undefined;
+      const scoreColor = !hasScore ? '#64748b' : r.effectiveness_score >= 70 ? '#34d399' : r.effectiveness_score >= 40 ? '#fbbf24' : '#f87171';
 
       const insightsList = (r.clinical_insights || []).map(i => `<li style="margin-bottom:6px;">${i}</li>`).join('') || '<li style="color:#64748b;">No specific concerns flagged.</li>';
       const recsList = (r.treatment_recommendations || []).map(rec => `<li style="margin-bottom:6px;">${rec}</li>`).join('') || '<li style="color:#64748b;">Continue as prescribed.</li>';
@@ -1508,8 +1509,8 @@ html { scroll-padding-top: 80px; }
       content.innerHTML = `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px;">
           <div style="background: #f3f6fb;border-radius:8px;padding:12px;text-align:center;">
-            <div style="font-size:22px;font-weight:700;color:${scoreColor};">${r.effectiveness_score}</div>
-            <div style="font-size:11px;color:#64748b;">${r.effectiveness_category}</div>
+            <div style="font-size:22px;font-weight:700;color:${scoreColor};">${hasScore ? r.effectiveness_score : '—'}</div>
+            <div style="font-size:11px;color:#64748b;">${hasScore ? r.effectiveness_category : 'Effectiveness: not enough readings'}</div>
           </div>
           <div style="background: #f3f6fb;border-radius:8px;padding:12px;text-align:center;">
             <div style="font-size:22px;font-weight:700;color: #13804a;">${r.adherence_summary?.adherence_rate ?? '—'}%</div>

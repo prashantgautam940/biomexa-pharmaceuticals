@@ -187,7 +187,7 @@ function buildVitalsProgress({ patient, doses = [], vitalsLogs = [], now = new D
         : `${v.label}: ${v.first.v} → ${v.latest.v}${unit} (first → latest), average ${v.average}${unit}, ${v.inTargetPct}% of ${v.n} readings in target.${v.flagged ? ` ${v.flagged} reading${v.flagged === 1 ? ' was' : 's were'} flagged as dangerous.` : ''}`
     });
   }
-  if (adherencePct !== null) insights.push({ tone: adherencePct >= 90 ? 'good' : adherencePct >= 70 ? 'watch' : 'bad', icon: adherencePct >= 90 ? '✓' : '!', text: `${adherencePct}% of medicine doses confirmed taken (${taken} of ${taken + missed}).` });
+  if (adherencePct !== null) insights.push({ tone: adherencePct >= 90 ? 'good' : adherencePct >= 70 ? 'watch' : 'bad', icon: adherencePct >= 90 ? '✓' : '!', text: `${adherencePct}% of medicine doses confirmed taken (${taken} of ${taken + missed}).${adh.notReminded ? ` ${adh.notReminded} of the unconfirmed doses had no WhatsApp reminder sent.` : ''}` });
   if (ignored.length) insights.push({ tone: 'watch', icon: '!', text: `${ignored.length} reading${ignored.length === 1 ? ' looked like a typo and was' : 's looked like typos and were'} left out of the charts (e.g. ${ignored[ignored.length - 1].reading}).` });
 
   // ---- end-of-treatment analysis report ----
@@ -203,6 +203,7 @@ function buildVitalsProgress({ patient, doses = [], vitalsLogs = [], now = new D
   if (group('worsened').length) summaryLines.push(`Needs attention: ${group('worsened').join(', ')}.`);
   if (!verdicts.length) summaryLines.push('Not enough readings yet to judge how the vitals changed — log readings regularly during treatment.');
   if (adherencePct !== null && adherencePct < 80) summaryLines.push(`Only ${adherencePct}% of doses were confirmed taken, so changes may not reflect the medicine's full effect.`);
+  if (adh.notReminded) summaryLines.push(`${adh.notReminded} of the ${missed} unconfirmed dose${missed === 1 ? '' : 's'} had no WhatsApp reminder sent, so ${adh.notReminded === 1 ? 'it' : 'they'} may have been taken without being recorded.`);
   if (flaggedReadings.length) summaryLines.push(`${flaggedReadings.length} reading${flaggedReadings.length === 1 ? ' was' : 's were'} in a dangerous range during the period.`);
 
   const report = {
@@ -210,7 +211,7 @@ function buildVitalsProgress({ patient, doses = [], vitalsLogs = [], now = new D
     title: tw.completed ? 'End-of-treatment analysis' : 'Treatment analysis so far',
     period: { from: tw.start || range.from, to: tw.completed && tw.end ? tw.end : today, days: dayNo },
     medicines: tw.medicines,
-    adherence: { taken, missed, pct: adherencePct },
+    adherence: { taken, missed, pct: adherencePct, notReminded: adh.notReminded },
     vitals: VITALS.map(v => s[v.key]),
     flaggedReadings, ignoredReadings: ignored,
     totalReadings: readings.length,

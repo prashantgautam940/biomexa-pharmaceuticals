@@ -48,14 +48,25 @@ const fmtDate = d => d ? new Date(typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/
 const fmtDateTime = d => d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : '—';
 const pctOf = (a, b) => b ? Math.round(100 * a / b) : null;
 
-// The outcome as the centre wrote it, read gently: positive / negative / cancelled / other.
+// The outcome as the centre wrote it (free text), read carefully: positive / loss / negative /
+// cancelled / other. "Congratulations" is only ever printed for a clearly positive note. Words like
+// "miscarriage", "ectopic pregnancy" or "no heartbeat" contain "pregnan" / "heartbeat" and used to
+// be read as positive. Anything mixed or negated is 'other': the centre's own words, no comment.
+const LOSS_RE = /miscarr|abort|pregnancy loss|\bloss\b|\blost\b|ectopic|bio-?chemical|chemical pregnan|blighted|an-?embryonic|molar|still-?b(irth|orn)|non-?viable|not viable|demise|(no|absent|without)\s+(\w+\s+){0,2}(heart|cardiac)|(heart ?beat|cardiac activity)\s+(\w+\s+){0,2}(not|absent|stopped|lost)/;
 function outcomeKind(o) {
   const s = String(o || '').toLowerCase();
-  if (!s) return null;
+  if (!s.trim()) return null;
+  const pos = /\bpositive\b|\bpregnan|success|heart ?beat|ongoing/.test(s);
+  if (LOSS_RE.test(s)) return /\bpositive\b|success|ongoing|\b(previous|prior|past|history)\b/.test(s) ? 'other' : 'loss';
   if (/cancel|stopp|abandon|freeze[- ]?all/.test(s)) return 'cancelled';
-  if (/neg|not pregnant|no pregnan|unsuccess|failed/.test(s)) return 'negative';
-  if (/pos|pregnan|success|heart ?beat|ongoing/.test(s)) return 'positive';
+  if (/\bneg|not pregnan|no pregnan|unsuccess|\bfail|not positive|did ?n.?t work|did not work|bfn/.test(s)) return /\bpositive\b|heart ?beat|ongoing/.test(s) && !/not positive/.test(s) ? 'other' : 'negative';
+  if (pos) return /\b(no|not|false|doubtful|suspected|unclear|weak|low|falling|bleeding|threatened|await\w*|repeat)\b|\?/.test(s) ? 'other' : 'positive';
   return 'other';
+}
+// Pregnancy weeks and a due date are shown only while nothing recorded says the pregnancy ended.
+function pregnancyDatesApply(outcome) {
+  const k = outcomeKind(outcome);
+  return !['negative', 'loss', 'cancelled'].includes(k) && !(k === 'other' && LOSS_RE.test(String(outcome).toLowerCase()) && !/\b(previous|prior|past|history)\b/i.test(outcome));
 }
 
 // input: { cycle, center, doctorName, progress (buildProgress), medicines: [{name,dosage,route,isTrigger,triggerAt,startDate,endDate,taken,missed,due}],
@@ -101,8 +112,8 @@ function narrative(input, a) {
   const done = a.timeline.filter(t => t.state === 'done').map(t => t.label.toLowerCase());
   if (done.length) out.push(`So far you have been through ${done.length === 1 ? done[0] : done.slice(0, -1).join(', ') + ' and ' + done[done.length - 1]}. Each step is shown with its date on the timeline below.`);
   if (a.taken + a.missed) {
-    const line = a.adherence >= 95 ? 'That is excellent — taking every IVF medicine on time gives your treatment its best chance.'
-      : a.adherence >= 80 ? 'You took most of your medicines on time. If any dose was missed, your centre has this record and can guide you.'
+    const line = a.adherence >= 95 ? 'That is excellent — taking every IVF medicine gives your treatment its best chance.'
+      : a.adherence >= 80 ? 'You confirmed most of your medicines. If any dose was missed, your centre has this record and can guide you.'
       : 'Several doses were not confirmed. Please talk to your centre about them — some IVF medicines are very time-sensitive.';
     out.push(`You confirmed ${a.taken} of ${a.taken + a.missed} IVF medicine doses (${a.adherence}%). ${line}${a.trigger ? ` Your trigger shot (${a.trigger.name}) was planned for ${fmtDateTime(a.trigger.triggerAt)}${a.trigger.taken ? ' and you confirmed it.' : a.trigger.missed ? ' — it was not confirmed on Biomexa; your centre will have the details.' : '.'}` : ''}`);
   }
@@ -115,6 +126,7 @@ function narrative(input, a) {
   } else out.push('No daily check-ins were recorded. Logging your weight, pain and symptoms each day helps your centre spot problems like OHSS early.');
   if (a.labs.length) out.push(`Your doctor reviewed ${input.reports.length} report${input.reports.length === 1 ? '' : 's'} during this cycle. The key values are listed in "Your test results" below.`);
   if (a.outcome === 'positive') out.push('Your centre has recorded a positive result. Congratulations — please keep following your centre\'s plan for medicines, scans and check-ups closely.');
+  else if (a.outcome === 'loss') out.push(`Your centre has recorded: "${String(c.outcome).slice(0, 200)}". We are so sorry. Your doctor will talk with you about your care and what happens next, whenever you are ready. Please call your centre straight away if you have heavy bleeding, severe pain, fever or feel faint, and reach out to someone close to you for support.`);
   else if (a.outcome === 'negative') out.push('Your centre has recorded that this cycle did not result in a pregnancy. We know how hard this news is. A negative cycle does not mean the next one will be the same — your doctor can review what was learnt from this cycle and talk through your options. Please be gentle with yourself, and reach out to your centre or someone close to you for support.');
   else if (a.outcome === 'cancelled') out.push('Your centre has recorded that this cycle was stopped or changed. This is sometimes the safest choice for you. Your doctor will explain why and what the plan is next.');
   else if (c.outcome) out.push(`Your centre's note on the outcome: "${String(c.outcome).slice(0, 200)}".`);
@@ -191,8 +203,8 @@ function buildIvfJourneyPdf(input) {
     // ---- tiles
     const tiles = [
       ['Days in treatment', String(a.days), NAVY, `since ${fmtDate(c.createdAt)}`],
-      ['Medicines on time', a.adherence === null ? '—' : a.adherence + '%', a.adherence === null ? MUTED : a.adherence >= 90 ? GREEN : a.adherence >= 70 ? AMBER : RED, a.taken + a.missed ? `${a.taken} of ${a.taken + a.missed} doses` : 'no doses yet'],
-      ['Daily check-ins', String(a.checkins), a.checkins ? GREEN : MUTED, a.flaggedDays ? `${a.flaggedDays} day(s) flagged` : 'no warning signs'],
+      ['Medicines confirmed', a.adherence === null ? '—' : a.adherence + '%', a.adherence === null ? MUTED : a.adherence >= 90 ? GREEN : a.adherence >= 70 ? AMBER : RED, a.taken + a.missed ? `${a.taken} of ${a.taken + a.missed} doses` : 'no doses yet'],
+      ['Daily check-ins', String(a.checkins), a.checkins ? GREEN : MUTED, !a.checkins ? 'none recorded' : a.flaggedDays ? `${a.flaggedDays} day(s) flagged` : 'no warning signs'],
       ['Reports reviewed', String(input.reports.length), NAVY, 'by your doctor']
     ];
     const tw = (CW - 30) / 4;
@@ -317,4 +329,4 @@ function buildIvfJourneyPdf(input) {
   });
 }
 
-module.exports = { buildIvfJourneyPdf, analyseIvfJourney: analyse, outcomeKind };
+module.exports = { buildIvfJourneyPdf, analyseIvfJourney: analyse, narrativeIvf: narrative, outcomeKind, pregnancyDatesApply };
