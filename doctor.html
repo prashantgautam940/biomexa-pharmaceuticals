@@ -580,11 +580,11 @@ function runEffectivenessAnalysis() {
       const recs = (d.top_recommendations || []).map(r => `<li>${r}</li>`).join('');
       const vitalsNote = data.usedRealVitals
         ? '<span style="color:var(--success);">✓ Using real WhatsApp-logged vitals</span>'
-        : '<span style="color:var(--accent);">⚠ Approximated from baseline — no WhatsApp vitals logged yet</span>';
+        : '<span style="color:var(--accent);">⚠ No vitals logged — effectiveness can't be judged yet. The risk label is based on adherence only.</span>';
       box.innerHTML = `
         <div style="font-size:0.72rem;margin-bottom:10px;">${vitalsNote}</div>
         <div style="display:flex;gap:16px;margin-bottom:12px;flex-wrap:wrap;">
-          <div><strong style="font-size:1.4rem;color:var(--primary-light);">${d.effectiveness_score}</strong><div style="font-size:0.72rem;color:var(--text-muted);">Effectiveness (${d.effectiveness_category})</div></div>
+          <div><strong style="font-size:1.4rem;color:var(--primary-light);">${d.effectiveness_score ?? '—'}</strong><div style="font-size:0.72rem;color:var(--text-muted);">Effectiveness (${d.effectiveness_category})</div></div>
           <div><span class="risk-badge" style="background:${d.risk_label.color}22;color:${d.risk_label.color};">${d.risk_label.label}</span></div>
         </div>
         ${insights ? '<div style="margin-bottom:8px;"><strong style="font-size:0.78rem;">Clinical Insights</strong><ul style="margin:6px 0 0 18px;font-size:0.82rem;color:var(--text-muted);">' + insights + '</ul></div>' : ''}

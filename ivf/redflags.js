@@ -38,7 +38,7 @@ function evaluateDailyLog(log, recent = [], cycle = {}) {
     const threeDaysAgo = recent.find(r => r.vitals && r.vitals.weightKg && (Date.now() - new Date(r.createdAt)) / 36e5 >= 60);
     if (threeDaysAgo) {
       const gain3 = +(v.weightKg - threeDaysAgo.vitals.weightKg).toFixed(1);
-      if (gain3 >= 2 && !flags.some(f => f.code === 'rapid_weight_gain')) add('weight_gain_3d', `Weight up ${gain3} kg over the last few days`, 'high');
+      if (gain3 >= 2 && !flags.some(f => f.code === 'rapid_weight_gain')) add('weight_gain_3d', `Weight up ${gain3} kg over the last ${Math.round((Date.now() - new Date(threeDaysAgo.createdAt)) / 864e5)} days`, 'high');
     }
     if (cycle.baselineWeightKg && v.weightKg - cycle.baselineWeightKg >= 3) {
       add('weight_above_baseline', `Weight ${(v.weightKg - cycle.baselineWeightKg).toFixed(1)} kg above starting weight`, 'watch');

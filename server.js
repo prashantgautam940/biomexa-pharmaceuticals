@@ -12,6 +12,7 @@ const reportCache = require('./report/cache');
 const { buildVitalsReportPdf } = require('./report/vitals-report');
 const { cleanVitals, toFahrenheit, normaliseEntry, checkVitalsDanger } = require('./vitals/calibration');
 const { summarizeAdherence, dedupeDoses } = require('./vitals/adherence');
+const { parseVitalsFromText } = require('./vitals/parse');
 const { buildVitalsProgress } = require('./vitals/progress');
 const waTpl = require('./msg91/templates');
 const { buildInvoicePdf, gstSplit, seller: invoiceSeller } = require('./invoice/invoice');
@@ -1305,93 +1306,7 @@ async function sendLoginMessage(phone, patientName, statusLine, fallbackMsg) {
   return sendWhatsAppFree(phone, fallbackMsg);
 }
 
-// Parses free-text vitals like "BP 120/80, temp 98.6, pulse 72" — deliberately permissive since
-// real patients won't format this consistently. Returns only the fields it actually found.
-// Two layers: first tries explicit labels (100% reliable, unchanged from before — anyone who
-// writes "pulse 72" or "sugar 110" gets exactly that, regardless of order or what else is in
-// the message). Anything NOT caught by a label falls through to a smart bare-number pass, so a
-// patient can just type "120/80 98.6 72 110" with no labels at all. That fallback deliberately
-// does NOT try to guess between a bare pulse number and a bare glucose number by value — their
-// normal and dangerous ranges genuinely overlap, and guessing wrong there could tell a doctor
-// "high pulse" when it was actually dangerous blood sugar. Instead: BP is found by its unique
-// "/" shape (safe, unambiguous), temperature by a decimal point (people essentially never write
-// a decimal for pulse or sugar, so this is a real signal, not a guess), and whatever whole
-// numbers are left are taken in order — first remaining is pulse, next is sugar.
-// toFahrenheit lives in vitals/calibration.js (shared with the vitals form and the charts).
-function parseVitalsFromText(text) {
-  const result = {};
-  let consumed = text;
-
-  const bpMatch = text.match(/(\d{2,3})\s*\/\s*(\d{2,3})/); // "120/80" anywhere in the message
-  if (bpMatch) {
-    result.bpSystolic = parseInt(bpMatch[1], 10);
-    result.bpDiastolic = parseInt(bpMatch[2], 10);
-    consumed = consumed.replace(bpMatch[0], ' ');
-  }
-
-  // Temperature: "temp 99", "temperature: 98.6", "fever 101", "99F", "99 °F", "37.2C", "99°".
-  // Whole numbers count too — most thermometers people read out show "99" or "101", not "99.0".
-  const labelledTemp = text.match(/(?:temp(?:erature)?|tmp|fever|bukhar)\s*[:=\-]?\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:°\s*)?([fc](?![a-z]))?/i);
-  const tempLabelMatch = labelledTemp ||
-    text.match(/\b(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:°\s*([fc])?|([fc])(?![a-z])|\s*degrees?\s*([fc])?)/i);
-  if (tempLabelMatch) {
-    const unit = (tempLabelMatch[2] || tempLabelMatch[3] || tempLabelMatch[4] || '').toLowerCase();
-    const t = toFahrenheit(parseFloat(tempLabelMatch[1].replace(',', '.')), unit);
-    if (t !== null) result.temperature = t;
-    // A labelled but impossible temperature ("temp 150") is a typo — drop it rather than let the
-    // number fall through and be saved as a pulse or sugar reading.
-    if (t !== null || labelledTemp) consumed = consumed.replace(tempLabelMatch[0], ' ');
-  }
-
-  const hrLabelMatch = text.match(/(?:pulse|hr|heart\s*rate)[:\s]*(\d{2,3})/i);
-  if (hrLabelMatch) {
-    result.heartRate = parseInt(hrLabelMatch[1], 10);
-    consumed = consumed.replace(hrLabelMatch[0], ' ');
-  }
-
-  const glucoseLabelMatch = text.match(/(?:sugar|glucose|blood\s*sugar|bs)[:\s]*(\d{2,3})/i);
-  if (glucoseLabelMatch) {
-    result.glucose = parseInt(glucoseLabelMatch[1], 10);
-    consumed = consumed.replace(glucoseLabelMatch[0], ' ');
-  }
-
-  // Bare-number fallback for whatever wasn't caught by a label above.
-  if (result.temperature === undefined) {
-    const bareDecimal = consumed.match(/\b(\d{2,3}[.,]\d{1,2})\b/);
-    const t = bareDecimal && toFahrenheit(parseFloat(bareDecimal[1].replace(',', '.')), '');
-    if (t !== null && t !== undefined && bareDecimal) {
-      result.temperature = t;
-      consumed = consumed.replace(bareDecimal[0], ' ');
-    }
-  }
-
-  // Whole-number temperature in the check-in's own order — "BP Temp Pulse Sugar", e.g.
-  // "120/80 99 72 110". This used to save 99 as the pulse and 72 as the sugar, and no
-  // temperature at all. With two or more bare numbers, the first is the temperature when it's a
-  // believable one (93–108 °F or 34–42 °C); "120/80 72 110" (no temp) still reads as pulse +
-  // sugar because 72 can't be a body temperature. A single bare number stays ambiguous
-  // (99 could be pulse, sugar or temp), so it is not guessed as a temperature.
-  if (result.temperature === undefined) {
-    const wholes = consumed.match(/\b\d{2,3}\b/g) || [];
-    const asTemp = wholes.length >= 2 ? toFahrenheit(parseInt(wholes[0], 10), '') : null;
-    if (asTemp !== null) {
-      result.temperature = asTemp;
-      consumed = consumed.replace(new RegExp(`\\b${wholes[0]}\\b`), ' ');
-    }
-  }
-
-  if (result.heartRate === undefined || result.glucose === undefined) {
-    const bareWholeNumbers = (consumed.match(/\b\d{2,3}\b/g) || []).map(n => parseInt(n, 10));
-    if (result.heartRate === undefined && bareWholeNumbers.length) {
-      result.heartRate = bareWholeNumbers.shift();
-    }
-    if (result.glucose === undefined && bareWholeNumbers.length) {
-      result.glucose = bareWholeNumbers.shift();
-    }
-  }
-
-  return result;
-}
+// WhatsApp readings are read by vitals/parse.js (tested in tests/readings.test.js).
 
 // ========== EMAIL SETUP (fallback for password reset — doesn't depend on WhatsApp opt-in) ==========
 // Uses Gmail SMTP with an App Password (not your normal Gmail password — generate one free at
@@ -1838,6 +1753,9 @@ const doseSchema = new mongoose.Schema({
   status: { type: String, default: 'pending' },
   foodNote: String,
   sentReminder: { type: Boolean, default: false },
+  // Set the first time a dose is snoozed: the time it was planned for, so it stays one dose.
+  originalTime: String,
+  originalDate: String,
   autoMissed: Boolean, // marked missed because nobody replied (see markUnansweredDosesMissed)
   createdAt: { type: Date, default: Date.now }
 });
@@ -3339,7 +3257,12 @@ function buildAnalysisInput(patient, doses, vitalsLogs) {
   }
   const none = Object.fromEntries(Object.values(FIELDS).map(e => [e, null]));
 
-  const relevant = doses.filter(d => d.status !== 'pending');
+  // Shared rule (vitals/adherence.js) — the same one the charts, PDFs and course reports use. This
+  // used to drop every dose still "pending", so doses nobody answered vanished from the rate: one
+  // patient's page showed 38% (18 of 47) and 67% (18 of 27) side by side.
+  const relevant = dedupeDoses(doses).filter(r => r.outcome !== 'upcoming').map(({ dose: d, outcome }) => ({
+    medicineName: d.medicineName, dosage: d.dosage, scheduledDate: d.scheduledDate, scheduledTime: d.scheduledTime, status: outcome
+  }));
   const entries = [
     // One entry per scheduled dose — adherence = taken ÷ doses due. Doses carry no vitals.
     ...relevant.map(d => ({ key: `${d.scheduledDate}T${d.scheduledTime || '00:00'}`, date: d.scheduledDate, status: d.status === 'taken' ? 'taken' : 'not_taken', vitals: none, symptoms: [] })),
@@ -3351,7 +3274,8 @@ function buildAnalysisInput(patient, doses, vitalsLogs) {
   const payload = {
     patient: {
       id: patient.phone,
-      drug_name: primaryMed.name || 'Unknown',
+      // The figures cover every medicine, so name them all rather than only the first.
+      drug_name: [...new Set((active.length ? active : [primaryMed]).map(m => m.name).filter(Boolean))].join(', ') || 'Unknown',
       drug_dose: primaryMed.dosage || '',
       schedule: [...new Set(relevant.map(d => d.scheduledTime))],
       baseline_bp: [first.bpSystolic ?? null, first.bpDiastolic ?? null],
@@ -3366,6 +3290,10 @@ function buildAnalysisInput(patient, doses, vitalsLogs) {
   };
   return { payload, byDay, relevant, doseCount: relevant.length, usedRealVitals: readings.length > 0, ignoredReadings: ignored };
 }
+
+// "Moderately Effective (72/100)", or just "Not enough readings" when there is no score.
+const effectivenessText = r => r.effectiveness_score === null || r.effectiveness_score === undefined
+  ? 'Not enough readings yet' : `${r.effectiveness_category} (${r.effectiveness_score}/100)`;
 
 async function buildPatientTreatmentReport(phone) {
   const patient = await Patient.findOne({ phone });
@@ -3459,7 +3387,7 @@ app.post('/api/patient/treatment-report/send-whatsapp', auth, requirePremium('re
     const topInsight = r.clinical_insights?.[0] || 'No specific concerns flagged.';
     const topRecommendation = r.treatment_recommendations?.[0] || 'Continue as prescribed.';
 
-    const msg = `📊 *Your Treatment Report*\n\n💊 ${r.drug_name}\n📅 ${r.course_duration_days} day(s) tracked\n✅ Adherence: ${r.adherence_summary?.adherence_rate}%\n⭐ Effectiveness: ${r.effectiveness_category} (${r.effectiveness_score}/100)\n\n🔍 *Key insight:*\n${topInsight}\n\n💡 *Advice:*\n${topRecommendation}\n\nFull report with all details is on your Biomexa dashboard.\n\n- Biomexa Team`;
+    const msg = `📊 *Your Treatment Report*\n\n💊 ${r.drug_name}\n📅 ${r.course_duration_days} day(s) tracked\n✅ Adherence: ${r.adherence_summary?.adherence_rate}%\n⭐ Effectiveness: ${effectivenessText(r)}\n\n🔍 *Key insight:*\n${topInsight}\n\n💡 *Advice:*\n${topRecommendation}\n\nFull report with all details is on your Biomexa dashboard.\n\n- Biomexa Team`;
 
     // Uses the treatment-report template when configured (works regardless of session state) —
     // this is what fixes "sent" but never-delivered reports (Meta error 131047: the patient
@@ -3472,7 +3400,7 @@ app.post('/api/patient/treatment-report/send-whatsapp', auth, requirePremium('re
       r.patientName || 'there',
       r.drug_name,
       `${r.adherence_summary?.adherence_rate}%`,
-      `${r.effectiveness_category} (${r.effectiveness_score}/100)`,
+      effectivenessText(r),
       topInsight,
       msg
     );
@@ -3807,7 +3735,11 @@ async function generateTodaysDoses(todayStr) {
           continue;
         }
 
-        const existing = await Dose.findOne({ patientPhone: patient.phone, medicineName: med.name, scheduledTime: med.time, scheduledDate: todayStr });
+        // A snoozed dose has moved off med.time; matching its original time stops a restart from
+        // creating (and reminding) the same dose a second time.
+        const existing = await Dose.findOne({ patientPhone: patient.phone, medicineName: med.name, $or: [
+          { scheduledTime: med.time, scheduledDate: todayStr }, { originalTime: med.time, originalDate: todayStr }
+        ] });
         if (existing) continue;
 
         // Previously this SKIPPED creating today's dose entirely when the medicine's time had
@@ -3961,7 +3893,7 @@ async function journeyInputFor(patient, med) {
   const end = new Date(med.completedAt || med.endDate || Date.now());
   const endStr = localDateStr(end);
   const doses = await Dose.find({ patientPhone: { $in: phones }, medicineName: med.name, scheduledDate: { $gte: startStr, $lte: endStr } }).lean();
-  const rows = dedupeDoses(doses).filter(r => r.outcome !== 'upcoming').map(r => ({ date: r.dose.scheduledDate, time: r.dose.scheduledTime, outcome: r.outcome }));
+  const rows = dedupeDoses(doses).filter(r => r.outcome !== 'upcoming').map(r => ({ date: r.dose.originalDate || r.dose.scheduledDate, time: r.dose.originalTime || r.dose.scheduledTime, outcome: r.outcome, notReminded: r.outcome === 'missed' && r.dose.status === 'pending' && r.dose.sentReminder === false }));
   const vit = await VitalsLog.find({ patientPhone: { $in: phones }, recordedAt: { $gte: new Date(med.startDate || 0), $lte: new Date(end.getTime() + 86400000) } }).sort({ recordedAt: 1 }).lean();
   // All times this medicine was set for (one Patient.medicines entry per time).
   const times = [...new Set(patient.medicines.filter(m => m.name === med.name && String(m.startDate) === String(med.startDate)).map(m => m.time).filter(Boolean))].sort();
@@ -3969,7 +3901,8 @@ async function journeyInputFor(patient, med) {
   return {
     patientName: patient.name, phone: patient.phone,
     medicine: { name: med.name, dosage: med.dosage, times: times.length ? times : [med.time].filter(Boolean), startDate: med.startDate, endDate: med.endDate, completedAt: med.completedAt, durationDays: med.durationDays, foodNote: med.foodNote, stoppedByPatient: !!med.stoppedByPatient },
-    rows, vitals: vit.map(v => ({ at: v.recordedAt, sys: v.bpSystolic, dia: v.bpDiastolic, glucose: v.glucose, hr: v.heartRate })),
+    // Same plausibility check as every other report — a typo (BP 12/80) must not become the "first" reading.
+    rows, vitals: vit.map(v => { const c = cleanVitals(v).clean; return { at: v.recordedAt, sys: c.bpSystolic, dia: c.bpDiastolic, glucose: c.glucose, hr: c.heartRate }; }),
     refillUrl: product ? `${SITE_URL}${product.url}#orderForm` : ''
   };
 }
@@ -4052,8 +3985,9 @@ app.post('/api/admin/patients/course-report', adminAuth, async (req, res) => {
 });
 
 async function summarizeCourse(phone, med) {
-  const query = { patientPhone: phone, medicineName: med.name };
-  if (med.startDate) query.scheduledDate = { $gte: localDateStr(new Date(med.startDate)) };
+  // Every saved format of the number and the same start/end days as the course report PDF.
+  const query = { patientPhone: { $in: phoneVariants(phone) }, medicineName: med.name, scheduledDate: { $lte: localDateStr(new Date(med.completedAt || med.endDate || Date.now())) } };
+  if (med.startDate) query.scheduledDate.$gte = localDateStr(new Date(med.startDate));
   const doses = await Dose.find(query);
   // Same rule as every other screen (vitals/adherence.js): unconfirmed doses past their time are
   // missed, doses still upcoming don't count, duplicates are merged.
@@ -4757,7 +4691,9 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
         // The date moves with the time: a snooze at 11:50 PM is 12:10 AM *tomorrow*. Keeping
         // today's date made "00:10" look already-due, so it re-sent at once (the doubled
         // late-night reminders).
-        await Dose.findByIdAndUpdate(convo.doseId, { scheduledTime: `${hh}:${mm}`, scheduledDate: localDateStr(snoozeTime), sentReminder: false });
+        const planned = await Dose.findById(convo.doseId).select('scheduledTime scheduledDate originalTime originalDate').lean();
+        await Dose.findByIdAndUpdate(convo.doseId, { scheduledTime: `${hh}:${mm}`, scheduledDate: localDateStr(snoozeTime), sentReminder: false,
+          ...(planned && !planned.originalTime ? { originalTime: planned.scheduledTime, originalDate: planned.scheduledDate } : {}) });
         await sendWhatsAppFree(phone, `⏰ No problem — we'll remind you again in about 20 minutes.`);
         await ConversationState.findOneAndUpdate({ patientPhone: phone }, { state: null, doseId: null, updatedAt: new Date() });
         return;
@@ -4790,11 +4726,18 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
         await sendWhatsAppFree(phone, `Hmm, that reading looks like a typo: ${rejected.join(', ')}.\n\nPlease check and send it again, e.g. "BP 120/80, sugar 110" — or reply "skip".`);
         return;
       }
+      if (Object.keys(vitals).length === 0 && parsed.unread.length) {
+        await sendWhatsAppFree(phone, `I couldn't tell what ${parsed.unread.join(', ')} is, so nothing was saved.\n\nPlease send it with its name, e.g. "sugar 110", "pulse 72", "temp 99" or "BP 120/80" — or reply "skip".`);
+        return;
+      }
       if (Object.keys(vitals).length === 0) {
         await sendWhatsAppFree(phone, 'Sorry, I couldn\'t read any numbers from that.\n\nGot all 4? Copy the numbers below (skip the bracketed words):\n```\n120/80(BP) 98.6(Temp) 72(Pulse) 110(Sugar)\n```\n\nOnly some? Use labels:\n"temp 99", "sugar 110" or "BP 120/80"\n\nOr reply "skip".');
         return;
       }
 
+      // Fasting + after-food sugar in one message: every reading is saved.
+      const otherSugars = (parsed.otherSugars || []).map(g => cleanVitals({ glucose: g }).clean.glucose).filter(Boolean);
+      for (const g of otherSugars) await VitalsLog.create({ patientPhone: phone, glucose: g, source: 'whatsapp' });
       await VitalsLog.create({ patientPhone: phone, ...vitals, source: 'whatsapp' });
 
       // Keep the patient's baseline snapshot current too, so anywhere that reads baselineVitals
@@ -4810,8 +4753,8 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
         vitals.bpSystolic && `BP ${vitals.bpSystolic}/${vitals.bpDiastolic}`,
         vitals.temperature && `Temp ${vitals.temperature}°F`,
         vitals.heartRate && `Pulse ${vitals.heartRate}`,
-        vitals.glucose && `Sugar ${vitals.glucose} mg/dL`
-      ].filter(Boolean).join(', ') + (rejected.length ? ` (not saved — looks like a typo: ${rejected.join(', ')})` : '');
+        vitals.glucose && `Sugar ${[...otherSugars, vitals.glucose].join(' and ')} mg/dL`
+      ].filter(Boolean).join(', ') + (parsed.unread.length ? ` (not saved — I couldn't tell what ${parsed.unread.join(', ')} is; send it with its name, e.g. "sugar 110")` : '') + (rejected.length ? ` (not saved — looks like a typo: ${rejected.join(', ')})` : '');
 
       // Risk check — if this reading is dangerous, triggerRiskAlert handles notifying both the
       // patient and an available doctor. The "logged" confirmation still goes out either way.
@@ -5568,7 +5511,7 @@ async function computeRiskScore(patient) {
 // Risk for many patients from TWO queries (all doses + latest reading per number) instead of two
 // per patient — the admin and doctor lists used to make hundreds of round-trips to MongoDB per
 // page load. Cached for 30 s so the stats cards and the table share one computation.
-const RISK_DOSE_FIELDS = 'patientPhone medicineName scheduledDate scheduledTime status sentReminder';
+const RISK_DOSE_FIELDS = 'patientPhone medicineName scheduledDate scheduledTime status sentReminder originalTime originalDate';
 let riskBulkCache = null;
 async function riskScoresFor(patients) {
   const now = Date.now();
@@ -6783,7 +6726,7 @@ async function buildPatientJourney(twins) {
   const joinedAt = new Date(Math.min(...twins.map(x => new Date(x.createdAt || now).getTime())));
   const a = accessFor(twins);
   const [doses, vitalsLogs, docs, connects, tickets, payments] = await Promise.all([
-    Dose.find({ patientPhone: { $in: phones } }).select('medicineName scheduledDate scheduledTime status sentReminder').lean(),
+    Dose.find({ patientPhone: { $in: phones } }).select('medicineName scheduledDate scheduledTime status sentReminder originalTime originalDate').lean(),
     VitalsLog.find({ patientPhone: { $in: phones } }).sort({ recordedAt: 1 }).lean(),
     UploadedDocument.find({ patientPhone: { $in: phones } }).select('documentType analysisStatus uploadedAt uploadedByRole').lean(),
     ConnectRequest.find({ patientPhone: { $in: phones } }).select('doctorName createdAt status').lean(),
@@ -7208,18 +7151,25 @@ app.get('/api/admin/reminder-center', adminAuth, async (req, res) => {
       { $match: { patientPhone: { $in: allPhones } } },
       { $group: {
         _id: '$patientPhone',
-        taken: { $sum: { $cond: [{ $eq: ['$status', 'taken'] }, 1, 0] } },
-        due: { $sum: { $cond: [{ $ne: ['$status', 'pending'] }, 1, 0] } },
         lastSent: { $max: { $cond: ['$sentReminder', { $concat: ['$scheduledDate', 'T', '$scheduledTime'] }, null] } }
       } }
     ]);
     const statsByPhone = Object.fromEntries(doseStats.map(d => [d._id, d]));
+    // Shared adherence rule, so this list matches the patient's own dashboard and reports.
+    const riskById = await riskScoresFor(patients);
+    const adhByNumber = new Map(patients.map(p => [last10(p.phone), riskById.get(String(p._id))]));
 
-    const groupMeds = (meds) => {
+    // Finished courses: worked out live by the shared rule, so totals saved before a correction
+    // are never shown.
+    const courseAdherence = (key, m) => {
+      const from = m.startDate ? localDateStr(new Date(m.startDate)) : '', to = localDateStr(new Date(m.completedAt || m.endDate || now));
+      return summarizeAdherence((riskBulkCache?.dosesBy.get(key) || []).filter(d => d.medicineName === m.name && d.scheduledDate >= from && d.scheduledDate <= to)).pct;
+    };
+    const groupMeds = (meds, key) => {
       const by = {};
       for (const m of meds) {
         const k = `${String(m.name).trim().toLowerCase()}|${m.active ? 1 : 0}`;
-        const g = by[k] || (by[k] = { name: m.name, dosage: m.dosage || '', times: [], active: !!m.active, startDate: m.startDate, endDate: m.endDate, completedAt: m.completedAt, stoppedByPatient: !!m.stoppedByPatient, durationDays: m.durationDays || null, adherence: m.courseSummary?.adherence ?? null });
+        const g = by[k] || (by[k] = { name: m.name, dosage: m.dosage || '', times: [], active: !!m.active, startDate: m.startDate, endDate: m.endDate, completedAt: m.completedAt, stoppedByPatient: !!m.stoppedByPatient, durationDays: m.durationDays || null, adherence: m.active ? null : courseAdherence(key, m) });
         if (m.time && !g.times.includes(m.time)) g.times.push(m.time);
         if (m.completedAt && (!g.completedAt || m.completedAt > g.completedAt)) g.completedAt = m.completedAt;
       }
@@ -7230,24 +7180,24 @@ app.get('/api/admin/reminder-center', adminAuth, async (req, res) => {
     };
 
     const rows = [...people.values()].map(p => {
-      const meds = groupMeds(p.medicines);
+      const meds = groupMeds(p.medicines, last10(p.phone));
       const active = meds.filter(m => m.active);
       // A medicine both active and finished (re-added later) only shows as active.
       const activeNames = new Set(active.map(m => m.name.trim().toLowerCase()));
       const finished = meds.filter(m => !m.active && !activeNames.has(m.name.trim().toLowerCase()))
         .sort((a, b) => new Date(b.completedAt || 0) - new Date(a.completedAt || 0));
-      let taken = 0, due = 0, lastSent = null;
+      const adh = adhByNumber.get(last10(p.phone));
+      let lastSent = null;
       for (const ph of p.phones) {
         const st = statsByPhone[ph];
         if (!st) continue;
-        taken += st.taken; due += st.due;
         if (st.lastSent && (!lastSent || st.lastSent > lastSent)) lastSent = st.lastSent;
       }
       return {
         name: p.name, phone: p.phone, otherPhones: p.phones.filter(x => x !== p.phone),
         status: active.length ? 'active' : finished.length ? 'completed' : 'none',
         active, finished,
-        adherence: due ? Math.round((taken / due) * 100) : null, dosesLogged: due,
+        adherence: adh?.adherenceKnown ? Math.round(adh.adherence * 100) : null, dosesLogged: adh?.due || 0,
         lastReminder: lastSent, joinedAt: p.createdAt, lastInviteAt: p.lastReminderInviteAt || null,
         sub: (() => { const a = accessFor(p.records); return { tier: a.tier, planName: a.planName, daysLeft: a.daysLeft, expiresAt: a.expiresAt, lastExpiredAt: a.lastExpiredAt }; })()
       };

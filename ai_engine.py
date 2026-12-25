@@ -85,7 +85,8 @@ class AdherenceScorer:
                            and datetime.strptime(log['date'], "%Y-%m-%d").weekday() >= 5)
 
         return {
-            'adherence_rate': round(adherence_rate, 2),
+            # Whole number, rounded half-up like every other screen (18 of 47 = 38%).
+            'adherence_rate': int(adherence_rate + 0.5),
             'doses_taken': taken_count,
             'doses_missed': missed_count,
             'doses_delayed': delayed_count,
@@ -171,11 +172,12 @@ class EffectivenessAnalyzer:
             'drug_name': patient_data.drug_name,
             'course_duration_days': len({log['date'] for log in daily_logs if log['adherence'] != 'vitals_only'}),
             'doses_tracked': sum(1 for log in daily_logs if log['adherence'] != 'vitals_only'),
-            'effectiveness_score': round(effectiveness_score, 2),
+            'effectiveness_score': None if effectiveness_score is None else round(effectiveness_score),
             'effectiveness_category': self._categorize_effectiveness(effectiveness_score),
             'adherence_summary': adherence_report,
             'vital_trends': trends,
             'target_achievement': target_achievement,
+            'enough_readings': effectiveness_score is not None,
             'symptom_analysis': symptom_analysis,
             'clinical_insights': insights,
             'treatment_recommendations': recommendations,
@@ -321,6 +323,13 @@ class EffectivenessAnalyzer:
         return achievement
 
     def _calculate_effectiveness_score(self, trends, target_achievement, symptom_analysis, adherence_report):
+        # Effectiveness can only be judged from real readings. This used to fill in a made-up 50
+        # for "target" and 50 for "trend" when nothing was logged, so a patient with no readings
+        # still got a score (54.17) and advice to consider another therapy. At least two readings
+        # of BP or blood sugar are needed; otherwise there is no score.
+        if not any(v in trends for v in self.targets):
+            return None
+
         if target_achievement:
             target_scores = [a['time_in_range_percent'] for a in target_achievement.values()]
             target_score = np.mean(target_scores)
@@ -363,18 +372,22 @@ class EffectivenessAnalyzer:
         insights = []
 
         # Dangerous readings come first, whatever the averages say.
-        g = trends.get('glucose')
+        # Taken from every reading, so a single dangerous reading is never missed.
+        def extremes(vital):
+            vals = [log[vital] for log in patient_data.daily_logs if log.get(vital) is not None]
+            return {'min_value': min(vals), 'max_value': max(vals)} if vals else None
+        g = extremes('glucose')
         if g and g['max_value'] >= 300:
             insights.append(f"URGENT — VERY HIGH BLOOD SUGAR: reached {g['max_value']:g} mg/dL. Needs prompt medical review.")
         if g and g['min_value'] < 70:
             insights.append(f"URGENT — LOW BLOOD SUGAR: fell to {g['min_value']:g} mg/dL. Needs prompt medical review.")
-        sbp, dbp = trends.get('bp_systolic'), trends.get('bp_diastolic')
+        sbp, dbp = extremes('bp_systolic'), extremes('bp_diastolic')
         if (sbp and sbp['max_value'] >= 180) or (dbp and dbp['max_value'] >= 120):
-            top = f"{sbp['max_value']:g}" if sbp else '—'
-            insights.append(f"URGENT — VERY HIGH BLOOD PRESSURE: reached {top} mmHg systolic. Needs prompt medical review.")
+            part = f"{sbp['max_value']:g} mmHg systolic" if sbp and sbp['max_value'] >= 180 else f"{dbp['max_value']:g} mmHg diastolic"
+            insights.append(f"URGENT — VERY HIGH BLOOD PRESSURE: reached {part}. Needs prompt medical review.")
 
         if adherence_report['adherence_rate'] < 80:
-            insights.append(f"LOW ADHERENCE ({adherence_report['adherence_rate']}%): May be masking true drug effectiveness. Address before changing therapy.")
+            insights.append(f"LOW ADHERENCE ({adherence_report['adherence_rate']}%): {adherence_report['doses_taken']} of {adherence_report['total_expected']} doses confirmed. May be masking true drug effectiveness. Address before changing therapy.")
         elif adherence_report['adherence_rate'] > 95:
             insights.append(f"EXCELLENT ADHERENCE ({adherence_report['adherence_rate']}%): Reliable effectiveness assessment.")
 
@@ -408,7 +421,9 @@ class EffectivenessAnalyzer:
     def _generate_recommendations(self, effectiveness_score, trends, adherence_report, patient_data):
         recommendations = []
 
-        if effectiveness_score >= 80:
+        if effectiveness_score is None:
+            recommendations.append("LOG READINGS: Not enough BP or blood sugar readings to judge how well the treatment is working.")
+        elif effectiveness_score >= 80:
             recommendations.append("CONTINUE: Drug is highly effective. Maintain current regimen.")
         elif effectiveness_score >= 60:
             recommendations.append("OPTIMIZE: Partial response. Consider dose escalation or adherence reinforcement.")
@@ -452,6 +467,7 @@ class EffectivenessAnalyzer:
         return comparison
 
     def _categorize_effectiveness(self, score):
+        if score is None: return 'Not enough readings'
         if score >= 85: return 'Highly Effective'
         elif score >= 70: return 'Moderately Effective'
         elif score >= 50: return 'Partially Effective'
@@ -465,6 +481,9 @@ class EffectivenessAnalyzer:
 
 def calculate_risk_label(effectiveness_score, adherence_rate, adverse_events):
     """Simple risk stratification for dashboard display."""
+    if effectiveness_score is None:
+        # No readings to judge: the label reflects adherence only.
+        effectiveness_score = 100
     if adverse_events and effectiveness_score < 50:
         return {"label": "CRITICAL", "color": "#ef4444", "priority": 1}
     elif effectiveness_score < 40 or adherence_rate < 50:

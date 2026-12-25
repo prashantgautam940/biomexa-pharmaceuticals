@@ -5,6 +5,8 @@
 // screen and message tells the same story.
 const { IVF_STAGES, IvfDailyLog, IvfDose, IvfReport, IvfAlert } = require('./models');
 
+const { graphValues } = require('./lab-values');
+
 const STAGE_LABEL = Object.fromEntries(IVF_STAGES.map(s => [s.key, s.label]));
 const BLOAT = { none: 0, mild: 1, moderate: 2, severe: 3 };
 const BLEED = { none: 0, spotting: 1, light: 2, heavy: 3 };
@@ -17,9 +19,18 @@ function dayStr(d) {
 const round1 = n => Math.round(n * 10) / 10;
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 
+// When a cycle was closed, or null while it is still running. "Day N", medicine totals and "last 7
+// days" stop there — a report opened months later must not say "200 days of treatment".
+function cycleEnd(cycle) {
+  if (cycle.stage !== 'closed' && cycle.status !== 'completed') return null;
+  const closed = (cycle.stageHistory || []).filter(h => h.stage === 'closed' && h.changedAt).pop();
+  const at = closed ? closed.changedAt : cycle.updatedAt;
+  return at ? new Date(at) : null;
+}
+
 async function buildProgress(cycle) {
   const id = String(cycle._id);
-  const now = new Date();
+  const now = cycleEnd(cycle) || new Date();
   const [logs, doses, reports, openAlerts] = await Promise.all([
     IvfDailyLog.find({ cycleId: id }).sort({ createdAt: 1 }).lean(),
     IvfDose.find({ cycleId: id, scheduledAt: { $lte: now } }).sort({ scheduledAt: 1 }).lean(),
@@ -62,12 +73,13 @@ async function buildProgress(cycle) {
   const labs = { estradiol: [], progesterone: [], lh: [], follicles: [], leadFollicleMm: [], endometriumMm: [], betaHcg: [], amh: [] };
   for (const r of reports) {
     const date = r.reportDate || dayStr(r.reviewedAt || r.uploadedAt);
-    const v = r.values || {};
+    const v = graphValues(r);
     for (const k of ['estradiol', 'progesterone', 'lh', 'leadFollicleMm', 'endometriumMm', 'betaHcg', 'amh']) {
       if (Number.isFinite(v[k])) labs[k].push({ date, v: v[k], report: r.title });
     }
-    if (Number.isFinite(v.follicleCountLeft) || Number.isFinite(v.follicleCountRight)) {
-      labs.follicles.push({ date, v: (v.follicleCountLeft || 0) + (v.follicleCountRight || 0), report: r.title });
+    // The total needs both ovaries — one side alone would look like a sudden drop. (0 is a valid count.)
+    if (Number.isFinite(v.follicleCountLeft) && Number.isFinite(v.follicleCountRight)) {
+      labs.follicles.push({ date, v: v.follicleCountLeft + v.follicleCountRight, report: r.title });
     }
   }
   for (const k of Object.keys(labs)) labs[k].sort((a, b) => a.date.localeCompare(b.date));
@@ -79,8 +91,11 @@ async function buildProgress(cycle) {
     .filter((s, i, a) => !(a[i + 1] && a[i + 1].from === s.from)); // same-day changes: keep the later stage
 
   const start = [stages[0]?.from, days[0], adherence[0]?.date].filter(Boolean).sort()[0] || dayStr(cycle.createdAt);
-  const range = { from: start, to: dayStr(now) };
-  const dayNo = Math.max(1, Math.round((new Date(range.to) - new Date(range.from)) / 864e5) + 1);
+  const endDay = dayStr(now);
+  // The graphs run on to the last recorded value if a report came in after the cycle closed.
+  const lastPoint = [days[days.length - 1], ...Object.values(labs).map(a => a[a.length - 1]?.date)].filter(Boolean).sort().pop();
+  const range = { from: start, to: cycleEnd(cycle) && lastPoint > endDay ? lastPoint : endDay };
+  const dayNo = Math.max(1, Math.round((new Date(endDay) - new Date(range.from)) / 864e5) + 1);
 
   // ---- what changed ----
   const insights = [];
@@ -112,7 +127,7 @@ async function buildProgress(cycle) {
     if (s.length >= 2) insights.push({ tone: 'neutral', icon: last(s).v >= s[s.length - 2].v ? '⬆' : '⬇', text: `${label}: ${s[s.length - 2].v} → ${last(s).v}${unit} (latest report).` });
     else if (s.length === 1) insights.push({ tone: 'neutral', icon: '•', text: `${label}: ${s[0].v}${unit} (latest report).` });
   }
-  const last7 = new Set(days.filter(d => new Date(range.to) - new Date(d) < 7 * 864e5));
+  const last7 = new Set(days.filter(d => d <= endDay && new Date(endDay) - new Date(d) < 7 * 864e5));
   const checkinDays7 = last7.size, expected7 = Math.min(7, dayNo);
   insights.push({ tone: checkinDays7 >= expected7 - 1 ? 'good' : 'watch', icon: '📋', text: `${checkinDays7} of the last ${expected7} days checked in.` });
 
@@ -127,4 +142,4 @@ async function buildProgress(cycle) {
   };
 }
 
-module.exports = { buildProgress, dayStr };
+module.exports = { buildProgress, dayStr, cycleEnd };

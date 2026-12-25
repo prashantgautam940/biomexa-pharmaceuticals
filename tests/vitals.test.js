@@ -127,7 +127,7 @@ test('treatment phases and end-of-treatment report', () => {
   assert.equal(R.status, 'completed');
   assert.deepEqual(R.period, { from: '2026-10-05', to: '2026-10-15', days: 10 });
   assert.equal(R.medicines[0].status, 'completed');
-  assert.deepEqual(R.adherence, { taken: 8, missed: 2, pct: 80 });
+  assert.deepEqual(R.adherence, { taken: 8, missed: 2, pct: 80, notReminded: 0 });
   assert.equal(R.totalReadings, 10);
   assert.equal(R.flaggedReadings.length, 2);
   assert.deepEqual(R.flaggedReadings.map(f => f.date), ['2026-10-02', '2026-10-08']);

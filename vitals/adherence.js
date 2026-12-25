@@ -41,20 +41,24 @@ function dedupeDoses(doses, now = new Date(), graceHours = GRACE_HOURS) {
   const byKey = new Map();
   for (const d of doses || []) {
     const outcome = doseOutcome(d, now, graceHours);
-    const key = `${String(d.medicineName || '').trim().toLowerCase()}|${d.scheduledDate || ''}|${d.scheduledTime || ''}`;
+    // A snoozed dose has moved to a new time — it is still the same dose, so match on the time it
+    // was first planned for.
+    const key = `${String(d.medicineName || '').trim().toLowerCase()}|${d.originalDate || d.scheduledDate || ''}|${d.originalTime || d.scheduledTime || ''}`;
     const prev = byKey.get(key);
     if (!prev || RANK[outcome] > RANK[prev.outcome]) byKey.set(key, { dose: d, outcome });
   }
   return [...byKey.values()];
 }
 
-// { taken, missed, due, upcoming, pct (0–100 or null), rate (0–1 or null), rows }
+// { taken, missed, due, upcoming, notReminded, pct (0–100 or null), rate (0–1 or null), rows }
+// notReminded = how many of the missed doses never had a WhatsApp reminder sent. They still count
+// as not confirmed, but every report says so: "missed" must not read as the patient's fault.
 function summarizeAdherence(doses, now = new Date(), graceHours = GRACE_HOURS) {
   const rows = dedupeDoses(doses, now, graceHours);
-  let taken = 0, missed = 0, upcoming = 0;
-  for (const r of rows) { if (r.outcome === 'taken') taken++; else if (r.outcome === 'missed') missed++; else upcoming++; }
+  let taken = 0, missed = 0, upcoming = 0, notReminded = 0;
+  for (const r of rows) { if (r.outcome === 'taken') taken++; else if (r.outcome === 'missed') { missed++; if (r.dose.status === 'pending' && r.dose.sentReminder === false) notReminded++; } else upcoming++; }
   const due = taken + missed;
-  return { taken, missed, due, upcoming, rate: due ? taken / due : null, pct: due ? Math.round(100 * taken / due) : null, rows };
+  return { taken, missed, due, upcoming, notReminded, rate: due ? taken / due : null, pct: due ? Math.round(100 * taken / due) : null, rows };
 }
 
 module.exports = { doseOutcome, dedupeDoses, summarizeAdherence, GRACE_HOURS };
