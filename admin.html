@@ -122,14 +122,44 @@ thead th { background: #f6f8fc !important; color: #5b6b86 !important; }
 tbody tr:hover { background: #f6f8fc !important; }
 .btn, .train-btn { border-radius: 12px !important; }
 
+/* ===== Tabs: one topic at a time ===== */
+.adm-tabs { display: flex; gap: 6px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 6px; margin-bottom: 1.25rem; position: sticky; top: 72px; z-index: 50; box-shadow: 0 8px 24px rgba(19,33,61,.07); overflow-x: auto; scrollbar-width: none; }
+.adm-tabs::-webkit-scrollbar { display: none; }
+.adm-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-weight: 650; font-size: .92rem; padding: 11px 14px; border-radius: 11px; cursor: pointer; white-space: nowrap; }
+.adm-tab:hover { background: var(--bg-light); color: var(--text); }
+.adm-tab[aria-selected="true"] { background: var(--primary); color: #fff; }
+.adm-tab .n { background: var(--danger); color: #fff; font-size: .72rem; font-weight: 700; min-width: 20px; padding: 1px 6px; border-radius: 99px; }
+.adm-tab .n:empty { display: none; }
+.adm-tab:focus-visible, .msw:focus-visible, .adm-tile:focus-visible { outline: 3px solid rgba(36,88,184,.45); outline-offset: 2px; }
+.adm-off { display: none !important; }
+.page-header { padding: 18px 24px !important; } .page-header h1 { font-size: 1.5rem; margin: 0; }
+.adm-h { font-size: 1.05rem; margin: 0 0 .75rem; color: var(--text); }
+.adm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .75rem; margin-bottom: 1.75rem; }
+.adm-tile { display: flex; align-items: center; gap: .85rem; text-align: left; text-decoration: none; color: inherit; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 1rem 1.1rem; font: inherit; cursor: pointer; width: 100%; }
+.adm-tile:hover { border-color: var(--primary); }
+.adm-tile > i { font-size: 1.25rem; width: 26px; text-align: center; color: var(--primary); }
+.adm-tile strong { display: block; font-size: .97rem; } .adm-tile span span { display: block; color: var(--text-muted); font-size: .83rem; margin-top: 2px; }
+.adm-tile.todo { border-color: rgba(192,38,45,.4); background: #fff8f8; } .adm-tile.todo > i { color: var(--danger); }
+.adm-ok { background: #f1faf5; border: 1px solid rgba(28,154,85,.3); color: #11663a; border-radius: 14px; padding: .9rem 1.1rem; margin-bottom: 1.75rem; font-weight: 600; }
+.pt-search { flex: 1 1 240px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; font: inherit; background: #fff; color: var(--text); }
+/* Message switches */
+.msg-sum { padding: .8rem 1rem; border-radius: 12px; font-weight: 600; font-size: .92rem; margin-bottom: 1rem; background: #f1faf5; color: #11663a; }
+.msg-sum.warn { background: #fff4e0; color: #8a4b00; } .msg-sum.bad { background: #fdecec; color: #a31c22; }
+.msg-g { border: 1px solid var(--border); border-radius: 16px; margin-bottom: 1rem; overflow: hidden; background: #fff; }
+.msg-g h3 { font-size: .98rem; padding: .85rem 1.1rem; background: var(--bg-light); border-bottom: 1px solid var(--border); display: flex; gap: .6rem; align-items: center; } .msg-g h3 i { color: var(--primary); width: 20px; text-align: center; }
+.msg-r { display: flex; align-items: center; gap: 1rem; padding: .85rem 1.1rem; border-bottom: 1px solid var(--border); } .msg-r:last-child { border-bottom: 0; }
+.msg-r > div:first-child { flex: 1; min-width: 0; } .msg-r b { font-size: .95rem; } .msg-r p { color: var(--text-muted); font-size: .84rem; margin-top: 2px; line-height: 1.4; }
+.msg-r .tag { font-size: .7rem; font-weight: 700; color: #a31c22; background: #fdecec; border-radius: 99px; padding: 2px 8px; margin-left: 6px; white-space: nowrap; }
+.msg-r .when { font-size: .78rem; color: #8a4b00; margin-top: 3px; } .msg-r.is-off b { color: var(--text-muted); }
+.msw { flex: none; display: inline-flex; align-items: center; gap: 9px; border: 0; background: none; cursor: pointer; font: inherit; font-weight: 700; font-size: .85rem; color: var(--text-muted); padding: 8px 0; border-radius: 99px; }
+.msw .w { width: 28px; text-align: right; } .msw .t { width: 50px; height: 28px; border-radius: 99px; background: #b6c0d1; position: relative; transition: background .15s; }
+.msw .t::after { content: ''; position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #fff; top: 3px; left: 3px; transition: transform .15s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.msw[aria-checked="true"] { color: #11663a; } .msw[aria-checked="true"] .t { background: var(--success); } .msw[aria-checked="true"] .t::after { transform: translateX(22px); }
+.msw:disabled { opacity: .55; cursor: default; }
+@media (max-width: 760px) { .adm-tabs { position: static; } .adm-tab { min-height: 44px; } .adm-tiles { grid-template-columns: 1fr; } .msg-r { padding: .8rem .9rem; gap: .7rem; } }
+@media (prefers-reduced-motion: reduce) { .msw .t, .msw .t::after { transition: none; } }
+
 /* Doctor approvals */
-.ivfc-alert { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; text-decoration: none; color: inherit; background: linear-gradient(135deg, #fff 0%, #fdf0f5 100%); border: 1px solid rgba(184,58,110,.45); border-radius: 16px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; box-shadow: 0 8px 24px rgba(184,58,110,.12); }
-.ivfc-alert > span:nth-child(2) { flex: 1; min-width: 200px; } .ivfc-alert strong { display: block; color: #13213d; } .ivfc-alert > span:nth-child(2) > span { color: var(--text-muted); font-size: .88rem; }
-.ivfc-bell { position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #b83a6e; color: #fff; font-size: 1.2rem; animation: ivfcRing 2.4s ease-in-out infinite; }
-.ivfc-bell b { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: #c0262d; color: #fff; font-size: .75rem; display: grid; place-items: center; border: 2px solid #fff; }
-.ivfc-go { font-weight: 700; color: #b83a6e; white-space: nowrap; }
-@keyframes ivfcRing { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-12deg); } 85% { transform: rotate(10deg); } 92% { transform: rotate(-5deg); } }
-@media (prefers-reduced-motion: reduce) { .ivfc-bell { animation: none; } }
 .doc-badge { display: inline-block; background: #c0262d; color: #fff; font-size: 0.75rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; vertical-align: middle; margin-left: 6px; }
 .doc-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; }
 .doc-tab { border: 1px solid #e2e8f2; background: #fff; color: #5b6b86; padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
@@ -242,15 +272,9 @@ tbody tr:hover { background: #f6f8fc !important; }
 <header>
   <a href="index.html" class="logo"><img src="images/logo-full.png" alt="Biomexa Pharmaceuticals" style="height:30px;width:auto;"></a>
   <div class="nav-links">
-    <a href="index.html">Home</a>
-    <a href="products/index.html">Products</a>
-    <a href="ai-assistant.html">AI Assistant</a>
-    <a href="doctor.html">Doctor</a>
-    <a href="patient.html">Patient</a>
-    <a href="admin-payments.html">Payments</a>
-    <a href="admin-reminders.html">Reminders</a>
-    <a href="admin-leads.html">Campaigns</a>
-    <a href="admin-analytics.html">Insights</a>
+    <a href="index.html">Website</a>
+    <a href="doctor.html">Doctor portal</a>
+    <a href="patient.html">Patient portal</a>
     <button id="logoutBtn" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
   </div>
 </header>
@@ -278,40 +302,45 @@ tbody tr:hover { background: #f6f8fc !important; }
 <div class="container hidden" id="dashboardSection">
   <div class="page-header">
     <h1><i class="fas fa-shield-alt"></i> Admin Panel</h1>
-    <p>Clinical Intelligence Command Center — real-time oversight of all patients and the adherence-risk AI model</p>
+    
   </div>
 
-  <a href="#ivfCentresPanel" id="ivfCentreAlert" class="ivfc-alert" style="display:none" role="status">
-    <span class="ivfc-bell"><i class="fas fa-bell"></i><b id="ivfCentreAlertCount">0</b></span>
-    <span><strong id="ivfCentreAlertTitle">New IVF centre request</strong><span id="ivfCentreAlertSub">Waiting for your approval</span></span>
-    <span class="ivfc-go">Review now <i class="fas fa-arrow-down"></i></span>
-  </a>
+  <nav class="adm-tabs" role="tablist" aria-label="Admin sections">
+    <button class="adm-tab" role="tab" data-go="home" aria-selected="true" onclick="showTab('home')"><i class="fas fa-house"></i> Home <span class="n" id="tabN-home"></span></button>
+    <button class="adm-tab" role="tab" data-go="messages" aria-selected="false" onclick="showTab('messages')"><i class="fas fa-comment-dots"></i> Messages <span class="n" id="tabN-messages"></span></button>
+    <button class="adm-tab" role="tab" data-go="patients" aria-selected="false" onclick="showTab('patients')"><i class="fas fa-users"></i> Patients <span class="n" id="tabN-patients"></span></button>
+    <button class="adm-tab" role="tab" data-go="approvals" aria-selected="false" onclick="showTab('approvals')"><i class="fas fa-user-check"></i> Approvals <span class="n" id="tabN-approvals"></span></button>
+    <button class="adm-tab" role="tab" data-go="support" aria-selected="false" onclick="showTab('support')"><i class="fas fa-life-ring"></i> Support <span class="n" id="tabN-support"></span></button>
+    <button class="adm-tab" role="tab" data-go="orders" aria-selected="false" onclick="showTab('orders')"><i class="fas fa-box"></i> Orders <span class="n" id="tabN-orders"></span></button>
+    <button class="adm-tab" role="tab" data-go="payments" aria-selected="false" onclick="showTab('payments')"><i class="fas fa-indian-rupee-sign"></i> Payments <span class="n" id="tabN-payments"></span></button>
+    <button class="adm-tab" role="tab" data-go="settings" aria-selected="false" onclick="showTab('settings')"><i class="fas fa-gear"></i> Settings <span class="n" id="tabN-settings"></span></button>
+  </nav>
 
-  <a href="admin-reminders.html" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;text-decoration:none;color:inherit;background:linear-gradient(135deg,#fff 0%,#f1faf5 100%);border:1px solid rgba(28,154,85,.35);border-radius:16px;padding:1rem 1.25rem;margin-bottom:1.5rem;box-shadow:0 1px 2px rgba(19,33,61,.05),0 8px 24px rgba(19,33,61,.07);">
-    <span style="display:flex;align-items:center;gap:.85rem;">
-      <i class="fas fa-bell" style="font-size:1.4rem;color:var(--success);"></i>
-      <span><strong style="display:block;">Reminder Center</strong><span style="color:var(--text-muted);font-size:.86rem;">Patients getting reminders, courses completed, and a one-click WhatsApp invite to add a new reminder</span></span>
-    </span>
-    <span style="font-weight:700;color:var(--primary);white-space:nowrap;">Open <i class="fas fa-arrow-right"></i></span>
-  </a>
 
-  <a href="admin-leads.html" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;text-decoration:none;color:inherit;background:linear-gradient(135deg,#fff 0%,#f1faf5 100%);border:1px solid rgba(28,154,85,.35);border-radius:16px;padding:1rem 1.25rem;margin-bottom:1.5rem;box-shadow:0 1px 2px rgba(19,33,61,.05),0 8px 24px rgba(19,33,61,.07);">
-    <span style="display:flex;align-items:center;gap:.85rem;">
-      <i class="fab fa-whatsapp" style="font-size:1.5rem;color:#25d366;"></i>
-      <span><strong style="display:block;">WhatsApp Campaigns</strong><span style="color:var(--text-muted);font-size:.86rem;">Upload any contact list — patients get the Biomexa Care offer, new contacts get the reminder invite, one click to send</span></span>
-    </span>
-    <span style="font-weight:700;color:var(--primary);white-space:nowrap;">Open <i class="fas fa-arrow-right"></i></span>
-  </a>
+  <section data-tab="home">
+    <h2 class="adm-h">Needs your attention</h2>
+    <div id="todoBox"><div class="loading" style="padding:1rem">Checking…</div></div>
+    <h2 class="adm-h">Everyday tools</h2>
+    <div class="adm-tiles">
+      <a class="adm-tile" href="#messages"><i class="fas fa-toggle-on"></i><span><strong>Message switches</strong><span>Turn any WhatsApp message on or off</span></span></a>
+      <a class="adm-tile" href="admin-reminders.html"><i class="fas fa-bell"></i><span><strong>Reminder Center</strong><span>Patient reminders, reports and payment links</span></span></a>
+      <a class="adm-tile" href="admin-payments.html"><i class="fas fa-indian-rupee-sign"></i><span><strong>Payment log</strong><span>Every payment and invoice</span></span></a>
+      <a class="adm-tile" href="admin-leads.html"><i class="fab fa-whatsapp"></i><span><strong>WhatsApp Campaigns</strong><span>Upload a list and send invitations</span></span></a>
+      <a class="adm-tile" href="admin-analytics.html"><i class="fas fa-chart-column"></i><span><strong>Campaign Insights</strong><span>Who replied and who signed up</span></span></a>
+    </div>
+    <h2 class="adm-h">At a glance</h2>
+  </section>
 
-  <a href="admin-analytics.html" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;text-decoration:none;color:inherit;background:#fff;border:1px solid rgba(22,51,107,.25);border-radius:16px;padding:1rem 1.25rem;margin-bottom:1.5rem;box-shadow:0 1px 2px rgba(19,33,61,.05),0 8px 24px rgba(19,33,61,.07);">
-    <span style="display:flex;align-items:center;gap:.85rem;">
-      <i class="fas fa-chart-column" style="font-size:1.4rem;color:var(--primary);"></i>
-      <span><strong style="display:block;">Campaign Insights</strong><span style="color:var(--text-muted);font-size:.86rem;">Lead conversion funnel, who tapped START or STOP, and which lists bring sign-ups</span></span>
-    </span>
-    <span style="font-weight:700;color:var(--primary);white-space:nowrap;">Open <i class="fas fa-arrow-right"></i></span>
-  </a>
+  <div class="ai-panel" id="messagesPanel" data-tab="messages">
+    <div class="ai-panel-head"><div>
+      <h2><i class="fas fa-toggle-on"></i> WhatsApp messages</h2>
+      <p>Each message has its own switch. When a switch is off, that message is not sent by anything: not automatically, and not by a button.</p>
+    </div></div>
+    <div id="msgSum" class="msg-sum" hidden></div>
+    <div id="msgList"><div class="loading">Loading…</div></div>
+  </div>
 
-  <div class="stats-row">
+  <div class="stats-row" data-tab="home">
     <div class="stat-card">
       <h3><i class="fas fa-users"></i> Total Patients</h3>
       <div class="number" id="statTotal">-</div>
@@ -335,7 +364,7 @@ tbody tr:hover { background: #f6f8fc !important; }
   </div>
 
 
-  <div class="ai-panel" id="ticketsPanel" style="border-color: rgba(10,166,201,.4);">
+  <div class="ai-panel" id="ticketsPanel" data-tab="support" style="border-color: rgba(10,166,201,.4);">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-life-ring"></i> Support tickets <span id="openTicketBadge" class="doc-badge" style="display:none"></span></h2>
@@ -352,7 +381,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="ticketList"><div class="loading">Loading tickets…</div></div>
   </div>
 
-  <div class="ai-panel" id="carePanel" style="border-color: rgba(28,154,85,.35);">
+  <div class="ai-panel" id="carePanel" data-tab="payments" style="border-color: rgba(28,154,85,.35);">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-crown"></i> Biomexa Care subscriptions</h2>
@@ -369,7 +398,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="carePayments" style="font-size:.88rem;"></div>
   </div>
 
-  <div class="ai-panel" id="ivfCentresPanel" style="border-color: rgba(184,58,110,.35);">
+  <div class="ai-panel" id="ivfCentresPanel" data-tab="approvals" style="border-color: rgba(184,58,110,.35);">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-hospital"></i> IVF Centre Requests <span id="pendingIvfBadge" class="doc-badge" style="display:none"></span></h2>
@@ -385,7 +414,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="ivfCentreList"><div class="loading">Loading IVF centres…</div></div>
   </div>
 
-  <div class="ai-panel" id="doctorApprovalsPanel">
+  <div class="ai-panel" id="doctorApprovalsPanel" data-tab="approvals">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-user-doctor"></i> Doctor Approvals <span id="pendingDocBadge" class="doc-badge" style="display:none"></span></h2>
@@ -401,7 +430,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="doctorList"><div class="loading">Loading doctors…</div></div>
   </div>
 
-  <div class="ai-panel" id="changePasswordPanel" style="border-color: var(--border);">
+  <div class="ai-panel" id="changePasswordPanel" data-tab="settings" style="border-color: var(--border);">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-key"></i> Change Password</h2>
@@ -418,7 +447,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="changePasswordMsg" style="font-size:0.82rem;margin-top:8px;"></div>
   </div>
 
-  <div class="ai-panel" id="waSystemPanel" style="border-color: var(--border);">
+  <div class="ai-panel" id="waSystemPanel" data-tab="settings" style="border-color: var(--border);">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fab fa-whatsapp"></i> WhatsApp System Status</h2>
@@ -439,7 +468,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <p id="doctorAlertTemplateStatus" style="margin-top:4px;font-size:0.78rem;"></p>
   </div>
 
-  <div class="ai-panel" id="waTplPanel" style="border-color: var(--border);">
+  <div class="ai-panel" id="waTplPanel" data-tab="settings" style="border-color: var(--border);">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-file-lines"></i> WhatsApp templates (MSG91)</h2>
@@ -450,7 +479,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="waTplBody" style="font-size:.85rem;color:var(--text-muted)">Loading…</div>
   </div>
 
-  <div class="ai-panel" id="broadcastPanel" style="border-color: var(--danger);">
+  <div class="ai-panel" id="broadcastPanel" data-tab="messages" style="border-color: var(--danger);">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-bullhorn"></i> Broadcast Risk Alert</h2>
@@ -470,7 +499,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     </div>
   </div>
 
-  <div class="ai-panel">
+  <div class="ai-panel" data-tab="settings">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-brain"></i> AI Risk Engine</h2>
@@ -499,7 +528,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="aiMsg" class="ai-msg"></div>
   </div>
 
-  <div class="ai-panel" id="clinicalLibraryPanel">
+  <div class="ai-panel" id="clinicalLibraryPanel" data-tab="settings">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-book-medical"></i> Clinical Reference Library</h2>
@@ -535,7 +564,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="clinicalDataList" style="display:flex;flex-direction:column;gap:10px;"></div>
   </div>
 
-  <div class="ai-panel" id="ordersPanel">
+  <div class="ai-panel" id="ordersPanel" data-tab="orders">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-shopping-cart"></i> Product Orders</h2>
@@ -557,12 +586,13 @@ tbody tr:hover { background: #f6f8fc !important; }
     </div>
   </div>
 
-  <div class="actions">
+  <div class="actions" data-tab="patients">
+    <input type="search" class="pt-search" id="ptSearch" placeholder="Search by name, phone or medicine" aria-label="Search patients" oninput="filterPatients()">
     <button class="btn btn-success" onclick="exportCSV()"><i class="fas fa-file-csv"></i> Export All Data</button>
     <button class="btn" onclick="refreshData()"><i class="fas fa-sync-alt"></i> Refresh</button>
   </div>
 
-  <div class="table-wrap">
+  <div class="table-wrap" data-tab="patients">
     <table class="pt-table">
       <thead>
         <tr>
@@ -592,6 +622,74 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
   : 'https://biomexa-api-f9f6.onrender.com';
 
 let authHeader = sessionStorage.getItem('adminAuthHeader') || '';
+
+// ========== TABS ==========
+// var: enterDashboard() can run (saved login) before later lines.
+var ADM_TABS = ['home', 'messages', 'patients', 'approvals', 'support', 'orders', 'payments', 'settings'];
+var todo = {};
+function showTab(name, fromHash) {
+  if (!ADM_TABS.includes(name)) name = 'home';
+  document.querySelectorAll('#dashboardSection > [data-tab]').forEach(el => el.classList.toggle('adm-off', el.dataset.tab !== name));
+  document.querySelectorAll('.adm-tab').forEach(b => {
+    const on = b.dataset.go === name;
+    b.setAttribute('aria-selected', on);
+    if (on && b.parentElement.scrollWidth > b.parentElement.clientWidth) b.parentElement.scrollLeft = b.offsetLeft - 40;
+  });
+  if (!fromHash && location.hash.slice(1) !== name) history.pushState(null, '', '#' + name);
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => showTab(location.hash.slice(1), true));
+window.addEventListener('popstate', () => showTab(location.hash.slice(1), true));
+// Counts of things waiting: red number on the tab and a card on Home.
+function setTodo(key, tab, icon, n, text) {
+  todo[key] = { tab, icon, n, text };
+  ADM_TABS.forEach(t => {
+    const sum = Object.values(todo).filter(x => x.tab === t).reduce((a, x) => a + x.n, 0);
+    document.getElementById('tabN-' + t).textContent = sum || '';
+  });
+  const open = Object.values(todo).filter(x => x.n);
+  document.getElementById('todoBox').innerHTML = open.length
+    ? '<div class="adm-tiles">' + open.map(x => `<button class="adm-tile todo" onclick="showTab('${x.tab}')"><i class="fas ${x.icon}"></i><span><strong>${x.text(x.n)}</strong><span>Open</span></span></button>`).join('') + '</div>'
+    : '<div class="adm-ok">Nothing is waiting for you.</div>';
+}
+
+// ========== MESSAGE SWITCHES ==========
+var msgGroups = [];
+function loadMessages() {
+  return authFetch('/api/admin/message-switches').then(r => r.json().then(d => ({ ok: r.ok, d }))).then(({ ok, d }) => {
+    if (!ok) throw new Error(d.message || 'Could not load the switches.');
+    msgGroups = d.groups; renderMessages();
+  }).catch(e => { document.getElementById('msgList').innerHTML = `<div class="empty">${escDoc(e.message)}<br><br><button class="btn" onclick="loadMessages()">Try again</button></div>`; });
+}
+function renderMessages() {
+  const all = msgGroups.flatMap(g => g.items), off = all.filter(i => !i.on), bad = off.filter(i => i.critical);
+  const sum = document.getElementById('msgSum');
+  sum.hidden = false;
+  sum.className = 'msg-sum' + (bad.length ? ' bad' : off.length ? ' warn' : '');
+  sum.textContent = !off.length ? 'All messages are on.' : `${off.length} of ${all.length} messages ${off.length === 1 ? 'is' : 'are'} off: ${off.map(i => i.label).join(', ')}.`;
+  setTodo('msgs', 'messages', 'fa-comment-slash', bad.length, n => `${n} important message${n === 1 ? ' is' : 's are'} off`);
+  const when = d => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  document.getElementById('msgList').innerHTML = msgGroups.map(g => `<div class="msg-g"><h3><i class="fas ${g.icon}"></i> ${escDoc(g.title)}</h3>${g.items.map(i => `
+    <div class="msg-r ${i.on ? '' : 'is-off'}">
+      <div><b id="msl-${i.id}">${escDoc(i.label)}</b>${i.critical ? '<span class="tag">Important</span>' : ''}<p>${escDoc(i.desc)}</p>${!i.on && i.changedAt ? `<div class="when">Off since ${when(i.changedAt)}${i.changedBy ? ' by ' + escDoc(i.changedBy) : ''}</div>` : ''}</div>
+      <button class="msw" role="switch" id="msw-${i.id}" aria-checked="${i.on}" aria-labelledby="msl-${i.id}" ${i.locked ? 'disabled title="Always on"' : ''} onclick="toggleMessage('${i.id}')"><span class="w">${i.on ? 'On' : 'Off'}</span><span class="t"></span></button>
+    </div>`).join('')}</div>`).join('');
+}
+function toggleMessage(id) {
+  const item = msgGroups.flatMap(g => g.items).find(i => i.id === id); if (!item) return;
+  const on = !item.on;
+  if (!on && item.critical && !confirm(`Switch off "${item.label}"?\n\n${item.warn}`)) return;
+  const btn = document.getElementById('msw-' + id); btn.disabled = true;
+  authFetch('/api/admin/message-switches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, on, confirmed: true }) })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => { if (!ok) throw new Error(d.message); msgGroups = d.groups; renderMessages(); document.getElementById('msw-' + id).focus({ preventScroll: true }); })
+    .catch(e => { btn.disabled = false; alert(`"${item.label}" was not changed: ${e.message}`); });
+}
+
+function filterPatients() {
+  const q = document.getElementById('ptSearch').value.trim().toLowerCase();
+  document.querySelectorAll('#patientTable tr').forEach(tr => { tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+}
 
 if (authHeader) {
   enterDashboard();
@@ -639,6 +737,7 @@ function loadDoctors() {
     const pending = allDoctors.filter(d => (d.status || 'pending') === 'pending').length;
     const badge = document.getElementById('pendingDocBadge');
     badge.textContent = pending ? `${pending} waiting` : ''; badge.style.display = pending ? 'inline-block' : 'none';
+    setTodo('docs', 'approvals', 'fa-user-doctor', pending, n => `${n} doctor${n === 1 ? '' : 's'} waiting for approval`);
     renderDoctors();
   }).catch(e => { document.getElementById('doctorList').innerHTML = `<div class="empty">${escDoc(e.message)}</div>`; });
 }
@@ -705,12 +804,7 @@ function loadIvfCentres() {
     const badge = document.getElementById('pendingIvfBadge');
     badge.textContent = n ? `${n} new` : ''; badge.style.display = n ? 'inline-block' : 'none';
     document.getElementById('ivfTabCount').textContent = n ? `(${n})` : '';
-    const alertEl = document.getElementById('ivfCentreAlert');
-    alertEl.style.display = n ? 'flex' : 'none';
-    document.getElementById('ivfCentreAlertCount').textContent = n;
-    const newest = ivfCentres.find(c => c.status === 'pending');
-    document.getElementById('ivfCentreAlertTitle').textContent = n === 1 ? 'New IVF centre request' : `${n} new IVF centre requests`;
-    document.getElementById('ivfCentreAlertSub').textContent = newest ? `${newest.centerName}${newest.city ? ', ' + newest.city : ''} is waiting for your approval` : '';
+    setTodo('ivf', 'approvals', 'fa-hospital', n, k => `${k} IVF centre${k === 1 ? '' : 's'} waiting for approval`);
     document.title = (n ? `(${n}) ` : '') + document.title.replace(/^\(\d+\)\s*/, '');
     renderIvfCentres(); renderDoctors();
   }).catch(e => { document.getElementById('ivfCentreList').innerHTML = `<div class="empty">${escDoc(e.message)}</div>`; });
@@ -765,6 +859,8 @@ function enterDashboard() {
   document.getElementById('loginSection').classList.add('hidden');
   document.getElementById('dashboardSection').classList.remove('hidden');
   document.getElementById('logoutBtn').style.display = 'inline-flex';
+  showTab(location.hash.slice(1), true);
+  loadMessages();
   loadModelStatus();
   loadData();
   loadWaSystemStatus();
@@ -785,7 +881,8 @@ let ticketMeta = { roles: {}, categories: {} };
 function loadTickets() {
   authFetch('/api/admin/tickets').then(r => r.json()).then(d => {
     if (!d.tickets) throw new Error(d.message || 'Could not load');
-    ticketData = d.tickets; ticketMeta = d; 
+    ticketData = d.tickets; ticketMeta = d;
+    setTodo('tickets', 'support', 'fa-life-ring', d.counts.open || 0, n => `${n} open support ticket${n === 1 ? '' : 's'}`);
     const b = document.getElementById('openTicketBadge');
     if (d.counts.open) { b.textContent = d.counts.open + ' open'; b.style.display = 'inline-block'; } else b.style.display = 'none';
     renderTickets();
@@ -1204,7 +1301,7 @@ function loadOrders() {
   const msg = document.getElementById('ordersMsg');
   authFetch('/api/admin/orders')
     .then(r => r.json())
-    .then(orders => renderOrders(orders))
+    .then(orders => { setTodo('orders', 'orders', 'fa-box', (orders || []).filter(o => o.status === 'new').length, n => `${n} new order${n === 1 ? '' : 's'}`); renderOrders(orders); })
     .catch(() => {
       msg.className = 'ai-msg err';
       msg.textContent = 'Failed to load orders.';
@@ -1323,6 +1420,7 @@ function renderPatients(data) {
   }).join('');
   const heads = [...tb.closest('table').querySelectorAll('thead th')].map(th => th.textContent.trim());
   tb.querySelectorAll('tr').forEach(tr => [...tr.children].forEach((td, i) => { if (heads[i]) td.setAttribute('data-label', heads[i]); }));
+  filterPatients();
 }
 
 const jrEsc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
