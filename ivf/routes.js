@@ -129,37 +129,44 @@ async function raiseAlert(cycle, severity, reasons, source, logId) {
   if (severity === 'watch') return alert; // shown on the dashboard, no WhatsApp ping
   const doctor = await doctorOf(cycle);
   const reasonText = `IVF (${STAGE_LABEL[cycle.stage] || cycle.stage}): ${reasons.join('; ')}`;
-  if (doctor) fire(D.sendDoctorAlertMessage(doctor.phone, cycle.patientName || 'IVF patient', cycle.patientPhone, severity, reasonText));
+  if (doctor) fire(typed('ivf_alert', () => D.sendDoctorAlertMessage(doctor.phone, cycle.patientName || 'IVF patient', cycle.patientPhone, severity, reasonText)));
   fire(sendPatientAlert(cycle, severity, reasons));
   return alert;
 }
 async function sendPatientAlert(cycle, severity, reasons) {
   const name = cycle.patientName || 'there';
   const level = severity === 'critical' ? 'Critical' : 'High';
-  const t = await D.sendRiskAlertTemplate(cycle.patientPhone, name, level, reasons.join('; ')).catch(() => ({ success: false }));
+  const t = await typed('ivf_alert', () => D.sendRiskAlertTemplate(cycle.patientPhone, name, level, reasons.join('; '))).catch(() => ({ success: false }));
   if (t && t.success) return t;
   const msg = `🚨 *Biomexa IVF Care*\n\nHi ${name}, your check-in shows warning signs:\n• ${reasons.join('\n• ')}\n\nYour IVF centre (${cycle.centerName || 'your doctor'}) has been alerted. ${severity === 'critical' ? '*Please call your IVF centre now. If you have severe pain, trouble breathing or heavy bleeding, go to the nearest emergency department.*' : 'Please call your IVF centre today to discuss this.'}\n\n- Biomexa IVF Care`;
-  return D.sendWhatsAppFree(cycle.patientPhone, msg);
+  return say('ivf_alert', cycle.patientPhone, msg);
 }
+
+// ---------- message switches (Admin → Messages) ----------
+// Every WhatsApp message says which switch it belongs to.
+const typed = (kind, fn) => D.msgSwitch ? D.msgSwitch.typed(kind, fn) : fn();
+const isOn = async kind => D.msgSwitch ? D.msgSwitch.isOn(kind) : true;
+const say = (kind, ...args) => typed(kind, () => D.sendWhatsAppFree(...args));
 
 // ---------- WhatsApp sends for IVF doses ----------
 async function sendIvfDoseReminder(dose, kind) {
+  if (!(await isOn('ivf_dose'))) return { success: false, off: 'ivf_dose' }; // don't wait for a reply to a message that never went
   const label = dose.isTrigger ? `TRIGGER SHOT: ${dose.medicineName}` : `IVF: ${dose.medicineName}`;
   const when = fmtWhen(dose.scheduledAt);
   if (kind === 't0') {
     // The approved dose template carries the Taken / Remind later buttons; our webhook hook below
     // routes the reply back to this IVF dose via the shared conversation-state record.
-    const t = await D.sendDoseReminderTemplate(dose.patientPhone, label, dose.dosage || '').catch(() => ({ success: false }));
+    const t = await typed('ivf_dose', () => D.sendDoseReminderTemplate(dose.patientPhone, label, dose.dosage || '')).catch(() => ({ success: false }));
     await D.ConversationState.findOneAndUpdate(
       { patientPhone: dose.patientPhone },
       { state: 'ivf_awaiting_dose', doseId: String(dose._id), updatedAt: new Date() },
       { upsert: true }
     );
     if (t && t.success) return t;
-    return D.sendWhatsAppFree(dose.patientPhone, `💉 *${label}*\n${dose.dosage || ''}\n⏰ Due now (${when})\n\nReply *TAKEN* once done, or *LATER* to be reminded in 20 minutes.\n\n- Biomexa IVF Care`);
+    return say('ivf_dose', dose.patientPhone, `💉 *${label}*\n${dose.dosage || ''}\n⏰ Due now (${when})\n\nReply *TAKEN* once done, or *LATER* to be reminded in 20 minutes.\n\n- Biomexa IVF Care`);
   }
   const lead = kind === 't-120' ? 'in 2 hours' : 'in 30 minutes';
-  return D.sendWhatsAppFree(dose.patientPhone, `⏰ *Trigger shot ${lead}*\n\n${dose.medicineName} ${dose.dosage || ''}\nExact time: *${when}*\n\nThe timing of this injection matters for egg retrieval — please keep it ready. We'll remind you again at the exact time.\n\n- Biomexa IVF Care`);
+  return say('ivf_dose', dose.patientPhone, `⏰ *Trigger shot ${lead}*\n\n${dose.medicineName} ${dose.dosage || ''}\nExact time: *${when}*\n\nThe timing of this injection matters for egg retrieval — please keep it ready. We'll remind you again at the exact time.\n\n- Biomexa IVF Care`);
 }
 
 // Called from the shared MSG91 webhook when the conversation state belongs to IVF.
@@ -171,7 +178,7 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
   // "Hi Biomexa IVF Care" from the app's WhatsApp button — confirms updates are switched on.
   if (/biomexa\s*ivf/i.test(text) && text.length < 60) {
     const cycle = await activeCycleFor(phone);
-    await D.sendWhatsAppFree(phone, cycle
+    await say('replies', phone, cycle
       ? `✅ Hi ${cycle.patientName || ''}! WhatsApp updates for your IVF treatment are on.\n\nYou'll get medicine reminders, check-in prompts and your report updates here.\n\nReply *CHECKIN* any time to log how you feel, or *PROGRESS* for your summary.\n\n- Biomexa IVF Care`
       : `👋 Hi from Biomexa IVF Care! Join an IVF centre in the app to start getting reminders here: ${ivfUrl('ivf.html')}`);
     return true;
@@ -187,18 +194,19 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
   if (/^(check\s*-?\s*in|checkin|log|daily check\s*-?\s*in)$/i.test(text) || /^(progress|summary|my progress)$/i.test(text)) {
     const cycle = await activeCycleFor(phone);
     if (!cycle) return false;
-    if (/progress|summary/i.test(text)) await sendPatientProgress(cycle);
-    else await sendCheckinPrompt(cycle);
+    // They asked for it, so it is a reply — not the automatic summary or evening message.
+    if (/progress|summary/i.test(text)) await typed('replies', () => sendPatientProgress(cycle));
+    else await typed('replies', () => sendCheckinPrompt(cycle));
     return true;
   }
   if (convo && convo.state === 'ivf_awaiting_checkin') {
     const clear = () => D.ConversationState.findOneAndUpdate({ patientPhone: convo.patientPhone }, { state: null, doseId: null, updatedAt: new Date() });
     const cycle = await activeCycleFor(phone);
     if (!cycle) { await clear(); return false; }
-    if (/^skip$/i.test(text)) { await clear(); await D.sendWhatsAppFree(phone, 'No problem. Reply *CHECKIN* when you are ready.'); return true; }
+    if (/^skip$/i.test(text)) { await clear(); await say('replies', phone, 'No problem. Reply *CHECKIN* when you are ready.'); return true; }
     const { vitals, symptoms } = parseCheckinText(freeText || buttonText);
     if (!hasCheckinData(vitals, symptoms)) {
-      await D.sendWhatsAppFree(phone, "Sorry, I couldn't read that. Please reply like *61.5 kg, pain 3, bloating mild*, or *FINE* if you have no symptoms. Reply *SKIP* to do it later.");
+      await say('replies', phone, "Sorry, I couldn't read that. Please reply like *61.5 kg, pain 3, bloating mild*, or *FINE* if you have no symptoms. Reply *SKIP* to do it later.");
       return true;
     }
     const r = await saveCheckin(cycle, vitals, symptoms, `WhatsApp: ${String(freeText || '').slice(0, 300)}`, 'whatsapp');
@@ -206,7 +214,7 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
     const change = Number.isFinite(vitals.weightKg) && Number.isFinite(r.prevWeight) ? ` (${vitals.weightKg - r.prevWeight >= 0 ? '+' : ''}${(vitals.weightKg - r.prevWeight).toFixed(1)} kg since last check-in)` : '';
     // A warning-sign check-in already sent its own alert message through raiseAlert().
     if (!r.severity || r.severity === 'watch') {
-      await D.sendWhatsAppFree(phone, `✅ Check-in saved: ${checkinSummaryLine(vitals, symptoms)}${change}.\n\n${CHECKIN_ADVICE[r.severity || 'none']}\n\nSee your graphs: ${ivfUrl('ivf.html')}`);
+      await say('replies', phone, `✅ Check-in saved: ${checkinSummaryLine(vitals, symptoms)}${change}.\n\n${CHECKIN_ADVICE[r.severity || 'none']}\n\nSee your graphs: ${ivfUrl('ivf.html')}`);
     }
     return true;
   }
@@ -219,7 +227,7 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
   if (/remind.*later|later|snooze/.test(reply)) {
     const nextAt = new Date(Date.now() + 20 * 60 * 1000);
     await IvfDose.updateOne({ _id: dose._id }, dose.isTrigger ? { $pull: { remindersSent: 't0' } } : { snoozeUntil: nextAt, $pull: { remindersSent: 't0' } });
-    await D.sendWhatsAppFree(phone, dose.isTrigger
+    await say('replies', phone, dose.isTrigger
       ? '⚠️ The trigger shot is time-critical — please take it as close to the planned time as possible. We\'ll remind you again shortly.'
       : '⏰ No problem — we\'ll remind you again in about 20 minutes.');
     await clear();
@@ -230,9 +238,9 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
   if (took || missed) {
     await IvfDose.updateOne({ _id: dose._id }, took ? { status: 'taken', takenAt: new Date() } : { status: 'missed' });
     if (took) {
-      await D.sendWhatsAppFree(phone, `✅ Logged: ${dose.medicineName} taken.\n\n📋 Don't forget today's IVF check-in (weight, pain, symptoms): ${ivfUrl('ivf.html')}`);
+      await say('replies', phone, `✅ Logged: ${dose.medicineName} taken.\n\n📋 Don't forget today's IVF check-in (weight, pain, symptoms): ${ivfUrl('ivf.html')}`);
     } else {
-      await D.sendWhatsAppFree(phone, `Noted — marked as not taken. ${dose.isTrigger ? '*Please call your IVF centre right away — the trigger shot timing is critical.*' : 'Please contact your IVF centre about what to do for this missed dose.'}`);
+      await say('replies', phone, `Noted — marked as not taken. ${dose.isTrigger ? '*Please call your IVF centre right away — the trigger shot timing is critical.*' : 'Please contact your IVF centre about what to do for this missed dose.'}`);
       if (dose.isTrigger) {
         const cycle = isId(dose.cycleId) ? await IvfCycle.findById(dose.cycleId) : null;
         if (cycle) await raiseAlert(cycle, 'critical', [`Trigger shot (${dose.medicineName}) reported NOT taken`], 'trigger_missed');
@@ -241,7 +249,7 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
     await clear();
     return true;
   }
-  await D.sendWhatsAppFree(phone, 'Please reply *TAKEN*, *NOT TAKEN* or *LATER* for your IVF medicine.');
+  await say('replies', phone, 'Please reply *TAKEN*, *NOT TAKEN* or *LATER* for your IVF medicine.');
   return true;
 }
 
@@ -344,7 +352,7 @@ function checkinSummaryLine(vitals, symptoms) {
 const CHECKIN_PROMPT = `📋 *IVF daily check-in*\n\nReply in one message with whatever you have, for example:\n\n*61.5 kg, pain 3, bloating mild, temp 98.6*\n\nYou can also add BP 118/76, pulse 80, waist 82 cm, nausea, vomiting, bleeding, breathless, less urine, headache, injection-site swelling, mood good/low.\nHindi bhi chalega: *vajan 61.5, dard 3, pet phoola*\nNo symptoms today? Reply *FINE*. Reply *SKIP* to do it later.`;
 async function sendCheckinPrompt(cycle) {
   await D.ConversationState.findOneAndUpdate({ patientPhone: cycle.patientPhone }, { state: 'ivf_awaiting_checkin', doseId: null, updatedAt: new Date() }, { upsert: true });
-  return D.sendWhatsAppFree(cycle.patientPhone, CHECKIN_PROMPT);
+  return say('ivf_checkin', cycle.patientPhone, CHECKIN_PROMPT);
 }
 
 // ---------- WhatsApp progress messages ----------
@@ -363,7 +371,7 @@ function progressMessage(cycle, pr) {
 }
 async function sendPatientProgress(cycle) {
   const pr = await buildProgress(cycle);
-  return D.sendWhatsAppFree(cycle.patientPhone, progressMessage(cycle, pr));
+  return say('ivf_progress', cycle.patientPhone, progressMessage(cycle, pr));
 }
 async function sendDoctorDigest(center, today) {
   const doctor = isId(center.doctorId) ? await D.Doctor.findById(center.doctorId).select('name phone') : null;
@@ -405,7 +413,7 @@ async function sendDoctorDigest(center, today) {
   const todo = [reports && `${reports} report(s) to review`, consults && `${consults} follow-up(s) today`, pending && `${pending} new request(s)`].filter(Boolean);
   if (todo.length) lines.push(`📄 ${todo.join(' · ')}`);
   lines.push('', `Open dashboard: ${ivfUrl('ivf-doctor.html')}`);
-  return D.sendWhatsAppFree(doctor.phone, lines.join('\n'));
+  return say('ivf_progress', doctor.phone, lines.join('\n'));
 }
 
 // ---------- scheduler ----------
@@ -458,15 +466,15 @@ async function ivfTick() {
     const claimed = await IvfConsult.findOneAndUpdate({ _id: c._id, remindersSent: { $ne: 't-15' } }, { $push: { remindersSent: 't-15' } });
     if (!claimed) continue;
     const join = c.mode === 'chat' ? `Open your IVF messages: ${ivfUrl('ivf.html')}` : `${isMeet(c.meetingLink) ? 'Join on Google Meet' : 'Join here'}: ${c.meetingLink}`;
-    fire(D.sendWhatsAppFree(c.patientPhone, `📅 *IVF follow-up in 15 minutes* (${c.mode})\n${fmtWhen(c.scheduledAt)}\n\n${join}\n\n- Biomexa IVF Care`));
+    fire(say('ivf_followup', c.patientPhone, `📅 *IVF follow-up in 15 minutes* (${c.mode})\n${fmtWhen(c.scheduledAt)}\n\n${join}\n\n- Biomexa IVF Care`));
     const cycle = isId(c.cycleId) ? await IvfCycle.findById(c.cycleId) : null;
     const doctor = await doctorOf(cycle);
-    if (doctor) fire(D.sendWhatsAppFree(doctor.phone, `📅 IVF follow-up in 15 min with ${cycle.patientName || cycle.patientPhone} (${c.mode}). ${c.mode === 'chat' ? ivfUrl('ivf-doctor.html') : `Start on Google Meet and admit the patient: ${c.meetingLink}`}`));
+    if (doctor) fire(say('ivf_followup', doctor.phone, `📅 IVF follow-up in 15 min with ${cycle.patientName || cycle.patientPhone} (${c.mode}). ${c.mode === 'chat' ? ivfUrl('ivf-doctor.html') : `Start on Google Meet and admit the patient: ${c.meetingLink}`}`));
   }
 
   // Evening nudge (7–9 PM) for anyone in an active cycle who hasn't checked in today.
   const hour = now.getHours();
-  if (hour >= 19 && hour < 21) {
+  if (hour >= 19 && hour < 21 && await isOn('ivf_checkin')) {
     const cycles = await IvfCycle.find({ status: 'active', lastNudgeDate: { $ne: today } }).limit(500);
     for (const cycle of cycles) {
       const logged = await IvfDailyLog.exists({ cycleId: String(cycle._id), logDate: today });
@@ -474,26 +482,26 @@ async function ivfTick() {
       if (!claimed || logged) continue;
       fire((async () => {
         await D.ConversationState.findOneAndUpdate({ patientPhone: cycle.patientPhone }, { state: 'ivf_awaiting_checkin', doseId: null, updatedAt: new Date() }, { upsert: true });
-        return D.sendWhatsAppFree(cycle.patientPhone, `🌙 Hi ${cycle.patientName || ''}, time for today's IVF check-in.\n\nJust reply here, for example:\n*61.5 kg, pain 3, bloating mild*\n(or *FINE* if you have no symptoms)\n\nOr use the app: ${ivfUrl('ivf.html')}\n\n- Biomexa IVF Care`);
+        return say('ivf_checkin', cycle.patientPhone, `🌙 Hi ${cycle.patientName || ''}, time for today's IVF check-in.\n\nJust reply here, for example:\n*61.5 kg, pain 3, bloating mild*\n(or *FINE* if you have no symptoms)\n\nOr use the app: ${ivfUrl('ivf.html')}\n\n- Biomexa IVF Care`);
       })());
     }
   }
 
   // Early pregnancy: remind the patient on the morning of a planned hCG test or scan (7–10 AM).
-  if (hour >= 7 && hour < 10) {
+  if (hour >= 7 && hour < 10 && await isOn('ivf_followup')) {
     const pregs = await IvfPregnancy.find({ $or: [{ nextHcgDate: today }, { nextScanDate: today }] }).limit(300);
     for (const p of pregs) {
       for (const [kind, label] of [['hcg', 'beta-hCG blood test'], ['scan', 'pregnancy scan']]) {
         const due = kind === 'hcg' ? p.nextHcgDate : p.nextScanDate, key = `${kind}:${today}`;
         if (due !== today || (p.remindersSent || []).includes(key)) continue;
         const claimed = await IvfPregnancy.findOneAndUpdate({ _id: p._id, remindersSent: { $ne: key } }, { $push: { remindersSent: key } });
-        if (claimed) fire(D.sendWhatsAppFree(p.patientPhone, `🗓️ *Reminder:* your ${label} is planned for today.\n\nPlease follow your IVF centre's instructions for the time and place. Your doctor will update you once the result is reviewed.\n\n- Biomexa IVF Care`));
+        if (claimed) fire(say('ivf_followup', p.patientPhone, `🗓️ *Reminder:* your ${label} is planned for today.\n\nPlease follow your IVF centre's instructions for the time and place. Your doctor will update you once the result is reviewed.\n\n- Biomexa IVF Care`));
       }
     }
   }
 
   // Weekly progress summary for each patient (10 AM–12 PM, once every 7 days).
-  if (hour >= 10 && hour < 12) {
+  if (hour >= 10 && hour < 12 && await isOn('ivf_progress')) {
     const weekAgo = new Date(now - 7 * 864e5);
     const due = await IvfCycle.find({ status: 'active', createdAt: { $lte: weekAgo }, $or: [{ lastProgressSummaryAt: { $exists: false } }, { lastProgressSummaryAt: null }, { lastProgressSummaryAt: { $lte: weekAgo } }] }).limit(200);
     for (const cycle of due) {
@@ -503,7 +511,7 @@ async function ivfTick() {
   }
 
   // Daily digest for each IVF centre doctor (8–10 AM): alerts, worrying trends, missing check-ins.
-  if (hour >= 8 && hour < 10) {
+  if (hour >= 8 && hour < 10 && await isOn('ivf_progress')) {
     const centers = await IvfCenter.find({ lastDigestDate: { $ne: today } }).limit(200);
     for (const c of centers) {
       const claimed = await IvfCenter.findOneAndUpdate({ _id: c._id, lastDigestDate: { $ne: today } }, { lastDigestDate: today });
@@ -637,6 +645,7 @@ async function sendIvfJourneyReport(cycle, opts = {}) {
   reportCache.warm(`ivf:${cycle._id}`, () => buildIvfJourneyPdf(input)); // ready before she taps the link
   const first = String(cycle.patientName || 'there').trim().split(/\s+/)[0];
   const url = ivfReportPageUrl(cycle);
+  if (!(await isOn('ivf_progress'))) return { success: false, off: 'ivf_progress', url };
   const closed = cycle.stage === 'closed' || cycle.status === 'completed';
   const head = closed ? `📄 *${first}, your IVF treatment journey report*` : `📄 *${first}, your IVF journey so far*`;
   const lines = [
@@ -654,11 +663,11 @@ async function sendIvfJourneyReport(cycle, opts = {}) {
   let r;
   const open = D.whatsappWindowOpen ? await D.whatsappWindowOpen(cycle.patientPhone).catch(() => false) : false;
   if (open && D.sendMsg91Document) {
-    await D.sendWhatsAppFree(cycle.patientPhone, text);
-    r = await D.sendMsg91Document(cycle.patientPhone, D.publicFileUrl(ivfReportApiPath(cycle)), ivfReportFile(cycle), '📄 Your IVF treatment journey report').catch(() => ({ success: false }));
+    await say('ivf_progress', cycle.patientPhone, text);
+    r = await typed('ivf_progress', () => D.sendMsg91Document(cycle.patientPhone, D.publicFileUrl(ivfReportApiPath(cycle)), ivfReportFile(cycle), '📄 Your IVF treatment journey report')).catch(() => ({ success: false }));
     if (!r?.success) r = { success: true, linkOnly: true }; // the text with the link already went
   } else {
-    r = await D.sendWhatsAppFree(cycle.patientPhone, text, { title: closed ? 'Your IVF journey report' : 'Your IVF journey so far', details: `Your IVF treatment report is ready: ${a.days} days, ${a.taken + a.missed ? a.adherence + '% medicines confirmed, ' : ''}stage ${closed ? 'closed' : STAGE_LABEL[cycle.stage]}. Open and download it: ${url} · Log in for updates: ${ivfUrl('ivf-auth.html')}` });
+    r = await say('ivf_progress', cycle.patientPhone, text, { title: closed ? 'Your IVF journey report' : 'Your IVF journey so far', details: `Your IVF treatment report is ready: ${a.days} days, ${a.taken + a.missed ? a.adherence + '% medicines confirmed, ' : ''}stage ${closed ? 'closed' : STAGE_LABEL[cycle.stage]}. Open and download it: ${url} · Log in for updates: ${ivfUrl('ivf-auth.html')}` });
   }
   await IvfCycle.updateOne({ _id: cycle._id }, { $set: { journeyReportSentAt: new Date() } }).catch(() => {});
   console.log(`📄 IVF journey report → ${cycle.patientPhone}: ${r?.success ? 'sent' : 'failed'}${opts.auto ? ' (auto, cycle closed)' : ''}`);
@@ -716,7 +725,7 @@ function mount(app, deps) {
       center = await IvfCenter.create({ doctorId: String(doctor._id), centerName, city, registrationNumber: str(b.registrationNumber, 60) || undefined, status: 'pending', submittedAt: new Date() });
     } catch (err) { await D.Doctor.deleteOne({ _id: doctor._id }); throw err; }
     console.log(`🏥 New IVF centre request: ${centerName}, ${city} — Dr. ${name} (${phone})`);
-    D.sendWhatsAppFree(phone, `🏥 *Thanks for registering ${centerName} on Biomexa IVF Care, Dr. ${name}!*\n\nOur team is verifying your medical registration (${licenseNumber}). This usually takes up to 24 hours.\n\nWe'll message you here as soon as your centre is approved. You can then log in at ${ivfUrl('ivf-doctor.html')} and start adding patients.\n\n- Biomexa Team`).catch(() => {});
+    say('doctor_account', phone, `🏥 *Thanks for registering ${centerName} on Biomexa IVF Care, Dr. ${name}!*\n\nOur team is verifying your medical registration (${licenseNumber}). This usually takes up to 24 hours.\n\nWe'll message you here as soon as your centre is approved. You can then log in at ${ivfUrl('ivf-doctor.html')} and start adding patients.\n\n- Biomexa Team`).catch(() => {});
     notifyCentreRequest(center, doctor);
     res.json({ message: 'Your centre has been registered and sent for approval.', pending: true });
   }));
@@ -751,7 +760,7 @@ function mount(app, deps) {
       let wa = null;
       if (doctor) {
         const dn = String(doctor.name || '').replace(/^dr\.?\s+/i, '');
-        wa = await D.sendWhatsAppFree(doctor.phone, next === 'approved'
+        wa = await say('doctor_account', doctor.phone, next === 'approved'
           ? `✅ *${center.centerName} is approved on Biomexa IVF Care, Dr. ${dn}!*\n\nLog in with your WhatsApp number and password:\n${ivfUrl('ivf-doctor.html')}\n\nPatients can now find your centre and request to join. Add your Google Meet link in your centre profile for video follow-ups.\n\n- Biomexa Team`
           : `Dr. ${dn}, we couldn't approve ${center.centerName} on Biomexa IVF Care.\n\nReason: ${note}\n\nReply to this message if you think this is a mistake.\n\n- Biomexa Team`).catch(() => null);
       }
@@ -816,7 +825,7 @@ function mount(app, deps) {
       consent: { accepted: true, acceptedAt: new Date(), text: CONSENT_TEXT },
       stageHistory: [{ stage: 'consultation', changedAt: new Date(), by: 'patient' }]
     });
-    fire(D.sendWhatsAppFree(doctor.phone, `🆕 *New IVF patient request*\n\n${cycle.patientName || 'A patient'} (${cycle.patientPhone}) wants to join ${center.centerName} for IVF monitoring.\n\nReview and accept: ${ivfUrl('ivf-doctor.html')}\n\n- Biomexa IVF Care`));
+    fire(say('ivf_updates', doctor.phone, `🆕 *New IVF patient request*\n\n${cycle.patientName || 'A patient'} (${cycle.patientPhone}) wants to join ${center.centerName} for IVF monitoring.\n\nReview and accept: ${ivfUrl('ivf-doctor.html')}\n\n- Biomexa IVF Care`));
     res.json({ message: 'Request sent to the IVF centre. You can start daily check-ins and uploads right away.', cycle });
   }));
 
@@ -928,15 +937,15 @@ function mount(app, deps) {
         : { aiStatus: result.reason === 'not_configured' ? 'not_configured' : 'failed' });
       if (result.ok && result.analysis) {
         const reading = String(result.analysis).slice(0, 1400);
-        await D.sendWhatsAppFree(cycle.patientPhone, `📄 *Your IVF report: ${report.title}*\n\n*Quick AI reading (not yet checked by your doctor):*\n${reading}\n\nYour IVF doctor will review it and send you their findings.\n${ivfUrl('ivf.html')}\n- Biomexa IVF Care`,
+        await say('ivf_updates', cycle.patientPhone, `📄 *Your IVF report: ${report.title}*\n\n*Quick AI reading (not yet checked by your doctor):*\n${reading}\n\nYour IVF doctor will review it and send you their findings.\n${ivfUrl('ivf.html')}\n- Biomexa IVF Care`,
           { title: `Your IVF report: ${report.title}`, details: `Quick AI reading, not yet checked by your doctor: ${reading.replace(/\*/g, '')} Your IVF doctor will review it and send you their findings.`,
             report: { name: cycle.patientName || 'IVF patient', fileName: report.title, summary: `Quick AI reading (not yet checked by your doctor): ${reading.replace(/\*/g, '')}` } });
       } else {
-        await D.sendWhatsAppFree(cycle.patientPhone, `📄 *IVF report received: ${report.title}*\n\nYour IVF doctor will review it and send you their findings here.\n${ivfUrl('ivf.html')}\n- Biomexa IVF Care`);
+        await say('ivf_updates', cycle.patientPhone, `📄 *IVF report received: ${report.title}*\n\nYour IVF doctor will review it and send you their findings here.\n${ivfUrl('ivf.html')}\n- Biomexa IVF Care`);
       }
     })());
     const doctor = await doctorOf(cycle);
-    if (doctor) fire(D.sendWhatsAppFree(doctor.phone, `📄 New IVF report from ${cycle.patientName || cycle.patientPhone}: ${report.title}.\nReview it: ${ivfUrl('ivf-doctor.html')}`));
+    if (doctor) fire(say('ivf_updates', doctor.phone, `📄 New IVF report from ${cycle.patientName || cycle.patientPhone}: ${report.title}.\nReview it: ${ivfUrl('ivf-doctor.html')}`));
     const out = report.toObject(); out.files = out.files.map(f => ({ fileName: f.fileName, fileType: f.fileType }));
     res.json({ message: 'Report uploaded — your IVF centre will review it.', report: out });
   }));
@@ -973,7 +982,7 @@ function mount(app, deps) {
       reason: str(req.body.reason, 600) || 'Follow-up', preferredSlot: str(req.body.preferredSlot, 120)
     });
     const doctor = await doctorOf(cycle);
-    if (doctor) fire(D.sendWhatsAppFree(doctor.phone, `📅 ${cycle.patientName || cycle.patientPhone} requested a ${c.mode} follow-up${c.preferredSlot ? ` (${c.preferredSlot})` : ''}: ${c.reason}\nSchedule it: ${ivfUrl('ivf-doctor.html')}`));
+    if (doctor) fire(say('ivf_followup', doctor.phone, `📅 ${cycle.patientName || cycle.patientPhone} requested a ${c.mode} follow-up${c.preferredSlot ? ` (${c.preferredSlot})` : ''}: ${c.reason}\nSchedule it: ${ivfUrl('ivf-doctor.html')}`));
     res.json({ message: 'Follow-up requested — the centre will confirm a time.', consult: c });
   }));
   app.post(`${R}/consults/:cid/cancel`, auth, withCycle(async (req, res, cycle) => {
@@ -994,7 +1003,7 @@ function mount(app, deps) {
     if (!text) return res.status(400).json({ message: 'Message is empty.' });
     const m = await IvfMessage.create({ cycleId: String(cycle._id), from: 'patient', senderName: cycle.patientName, text });
     const doctor = await doctorOf(cycle);
-    if (doctor) fire(D.sendWhatsAppFree(doctor.phone, `💬 IVF message from ${cycle.patientName || cycle.patientPhone}: "${text.slice(0, 200)}"\nReply: ${ivfUrl('ivf-doctor.html')}`));
+    if (doctor) fire(say('ivf_updates', doctor.phone, `💬 IVF message from ${cycle.patientName || cycle.patientPhone}: "${text.slice(0, 200)}"\nReply: ${ivfUrl('ivf-doctor.html')}`));
     res.json(m);
   }));
 
@@ -1198,7 +1207,7 @@ function mount(app, deps) {
     if (!text) return res.status(400).json({ message: 'Write the update you want the patient to see.' });
     const doctor = await D.Doctor.findById(req.doctor.id).select('name');
     p.sharedNotes.push({ text, by: doctor?.name }); await p.save();
-    fire(D.sendWhatsAppFree(cycle.patientPhone, `🤰 *Update from ${doctor?.name || 'your IVF doctor'}*\n\n${text.slice(0, 900)}\n\n${ivfUrl('ivf.html')}\n- ${cycle.centerName}`));
+    fire(say('ivf_updates', cycle.patientPhone, `🤰 *Update from ${doctor?.name || 'your IVF doctor'}*\n\n${text.slice(0, 900)}\n\n${ivfUrl('ivf.html')}\n- ${cycle.centerName}`));
     res.json({ message: 'Update shared with the patient.', ...pregPayload(p) });
   }));
 
@@ -1211,7 +1220,7 @@ function mount(app, deps) {
     cycle.updatedAt = new Date();
     await cycle.save();
     if (accept) await generateAllDoses();
-    fire(D.sendWhatsAppFree(cycle.patientPhone, accept
+    fire(say('ivf_updates', cycle.patientPhone, accept
       ? `✅ *${cycle.centerName}* has accepted you into Biomexa IVF Care.\n\nYou'll get medicine reminders here, and can do daily check-ins, upload reports and book virtual follow-ups: ${ivfUrl('ivf.html')}\n\n- Biomexa IVF Care`
       : `${cycle.centerName} isn't able to take your IVF monitoring request right now. You can choose another centre here: ${ivfUrl('ivf.html')}`));
     res.json({ message: accept ? 'Patient accepted.' : 'Request declined.', cycle });
@@ -1243,7 +1252,7 @@ function mount(app, deps) {
     await cycle.save();
     if (stageChanged && cycle.status !== 'pending') {
       if (cycle.stage === 'closed') fire(sendIvfJourneyReport(cycle, { auto: true })); // the whole journey, automatically, when the cycle closes
-      else fire(D.sendWhatsAppFree(cycle.patientPhone, `📍 *IVF update:* you're now in the *${STAGE_LABEL[cycle.stage]}* stage.${cycle.doctorPlanNotes ? `\n\nYour centre's plan: ${cycle.doctorPlanNotes.slice(0, 400)}` : ''}\n\n${ivfUrl('ivf.html')}`));
+      else fire(say('ivf_updates', cycle.patientPhone, `📍 *IVF update:* you're now in the *${STAGE_LABEL[cycle.stage]}* stage.${cycle.doctorPlanNotes ? `\n\nYour centre's plan: ${cycle.doctorPlanNotes.slice(0, 400)}` : ''}\n\n${ivfUrl('ivf.html')}`));
     }
     res.json({ message: 'Treatment plan updated.', cycle, stage: stageInfo(cycle.stage) });
   }));
@@ -1289,7 +1298,7 @@ function mount(app, deps) {
       await cycle.save();
     }
     if (cycle.status === 'active') await generateDosesFor(med);
-    fire(D.sendWhatsAppFree(cycle.patientPhone, isTrigger
+    fire(say('ivf_updates', cycle.patientPhone, isTrigger
       ? `💉 *Trigger shot scheduled*\n\n${name} ${med.dosage || ''}\nExact time: *${fmtWhen(triggerAt)}*\n${med.instructions ? `\n${med.instructions}\n` : ''}\nWe'll remind you 2 hours before, 30 minutes before and at the exact time.\n\n- Biomexa IVF Care`
       : `💊 *New IVF medicine added*\n\n${name} ${med.dosage || ''}\nTimes: ${times.join(', ')}${med.endDate ? ` until ${med.endDate}` : ''}\n${med.instructions ? `\n${med.instructions}\n` : ''}\nYou'll get a WhatsApp reminder at each time.\n\n- Biomexa IVF Care`));
     res.json({ message: isTrigger ? 'Trigger shot scheduled with timed reminders.' : 'Medicine added with reminders.', medication: med });
@@ -1301,7 +1310,7 @@ function mount(app, deps) {
     const med = await IvfMedication.findOneAndUpdate({ _id: req.params.medId, cycleId: String(cycle._id) }, { active: false }, { new: true });
     if (!med) return res.status(404).json({ message: 'Medicine not found.' });
     await IvfDose.deleteMany({ medicationId: String(med._id), status: 'pending', scheduledAt: { $gt: new Date() } });
-    fire(D.sendWhatsAppFree(cycle.patientPhone, `ℹ️ Your IVF centre has stopped *${med.name}*. You won't get further reminders for it.`));
+    fire(say('ivf_updates', cycle.patientPhone, `ℹ️ Your IVF centre has stopped *${med.name}*. You won't get further reminders for it.`));
     res.json({ message: 'Medicine stopped — future reminders removed.' });
   }));
 
@@ -1348,7 +1357,7 @@ function mount(app, deps) {
       needsFollowUp: req.body.needsFollowUp === true, reviewStatus: 'reviewed', reviewedBy: doctor?.name, reviewedAt: new Date()
     });
     await report.save();
-    fire(D.sendWhatsAppFree(report.patientPhone, `🩺 *Your IVF report has been reviewed*\n\n${report.title}${results.length ? `\n\n*Results:*\n${results.slice(0, 12).map(resultLine).join('\n')}${results.length > 12 ? `\n…and ${results.length - 12} more in the app` : ''}` : ''}\n\n*Findings:* ${findings.slice(0, 500)}${report.doctorAdvice ? `\n\n*Advice:* ${report.doctorAdvice.slice(0, 400)}` : ''}${report.needsFollowUp ? '\n\n📅 Your doctor would like a follow-up — please book one in the app.' : ''}${Object.keys(values).length ? '\n\n📈 Your graphs are updated with these values.' : ''}\n\n${ivfUrl('ivf.html')}\n- ${doctor?.name || 'Your IVF centre'}`,
+    fire(say('ivf_updates', report.patientPhone, `🩺 *Your IVF report has been reviewed*\n\n${report.title}${results.length ? `\n\n*Results:*\n${results.slice(0, 12).map(resultLine).join('\n')}${results.length > 12 ? `\n…and ${results.length - 12} more in the app` : ''}` : ''}\n\n*Findings:* ${findings.slice(0, 500)}${report.doctorAdvice ? `\n\n*Advice:* ${report.doctorAdvice.slice(0, 400)}` : ''}${report.needsFollowUp ? '\n\n📅 Your doctor would like a follow-up — please book one in the app.' : ''}${Object.keys(values).length ? '\n\n📈 Your graphs are updated with these values.' : ''}\n\n${ivfUrl('ivf.html')}\n- ${doctor?.name || 'Your IVF centre'}`,
       { title: `Your IVF report has been reviewed: ${report.title}`, details: `Findings: ${findings}${report.doctorAdvice ? ` Advice: ${report.doctorAdvice}` : ''}${report.needsFollowUp ? ' Your doctor would like a follow-up, please book one in the app.' : ''} - ${doctor?.name || 'Your IVF centre'}`,
         report: { name: rCycle?.patientName || 'IVF patient', fileName: report.title, summary: `Reviewed by ${doctor?.name || 'your doctor'}. Findings: ${findings}${report.doctorAdvice ? ` Advice: ${report.doctorAdvice}` : ''}` } }));
     const out = report.toObject(); out.files = out.files.map(f => ({ fileName: f.fileName, fileType: f.fileType }));
@@ -1375,7 +1384,7 @@ function mount(app, deps) {
       consult = await IvfConsult.findOneAndUpdate({ _id: req.body.consultId, cycleId: String(cycle._id) }, fields, { new: true });
     }
     if (!consult) consult = await IvfConsult.create({ cycleId: String(cycle._id), patientPhone: cycle.patientPhone, doctorId: cycle.doctorId, requestedBy: 'doctor', reason: str(req.body.reason, 600) || 'Follow-up', ...fields });
-    fire(D.sendWhatsAppFree(cycle.patientPhone, `📅 *Virtual IVF follow-up booked*\n\n${fmtWhen(scheduledAt)} · ${mode} · ${consult.durationMin} min\n${consult.meetingLink ? `${isMeet(consult.meetingLink) ? 'Join on Google Meet' : 'Join'}: ${consult.meetingLink}${mode === 'audio' ? ' (you can keep your camera off)' : ''}` : `It will happen in your IVF messages: ${ivfUrl('ivf.html')}`}\n\nWe'll remind you 15 minutes before.\n- ${cycle.centerName}`));
+    fire(say('ivf_followup', cycle.patientPhone, `📅 *Virtual IVF follow-up booked*\n\n${fmtWhen(scheduledAt)} · ${mode} · ${consult.durationMin} min\n${consult.meetingLink ? `${isMeet(consult.meetingLink) ? 'Join on Google Meet' : 'Join'}: ${consult.meetingLink}${mode === 'audio' ? ' (you can keep your camera off)' : ''}` : `It will happen in your IVF messages: ${ivfUrl('ivf.html')}`}\n\nWe'll remind you 15 minutes before.\n- ${cycle.centerName}`));
     res.json({ message: 'Follow-up scheduled and shared with the patient.', consult });
   }));
   app.patch(`${DR}/consults/:cid`, doctorAuth, wrap(async (req, res) => {
@@ -1387,8 +1396,8 @@ function mount(app, deps) {
     consult.status = status;
     if ('doctorSummary' in req.body) consult.doctorSummary = str(req.body.doctorSummary, 3000);
     await consult.save();
-    if (status === 'completed' && consult.doctorSummary) fire(D.sendWhatsAppFree(consult.patientPhone, `📝 *Notes from your IVF follow-up*\n\n${consult.doctorSummary.slice(0, 900)}\n\n${ivfUrl('ivf.html')}`));
-    if (status === 'cancelled') fire(D.sendWhatsAppFree(consult.patientPhone, `ℹ️ Your IVF follow-up${consult.scheduledAt ? ` on ${fmtWhen(consult.scheduledAt)}` : ''} was cancelled by the centre. They will contact you to rebook.`));
+    if (status === 'completed' && consult.doctorSummary) fire(say('ivf_followup', consult.patientPhone, `📝 *Notes from your IVF follow-up*\n\n${consult.doctorSummary.slice(0, 900)}\n\n${ivfUrl('ivf.html')}`));
+    if (status === 'cancelled') fire(say('ivf_followup', consult.patientPhone, `ℹ️ Your IVF follow-up${consult.scheduledAt ? ` on ${fmtWhen(consult.scheduledAt)}` : ''} was cancelled by the centre. They will contact you to rebook.`));
     res.json({ message: status === 'completed' ? 'Follow-up marked complete.' : 'Follow-up cancelled.', consult });
   }));
 
@@ -1407,7 +1416,7 @@ function mount(app, deps) {
     if (!text) return res.status(400).json({ message: 'Message is empty.' });
     const doctor = await D.Doctor.findById(req.doctor.id).select('name');
     const m = await IvfMessage.create({ cycleId: String(cycle._id), from: 'doctor', senderName: doctor?.name, text });
-    fire(D.sendWhatsAppFree(cycle.patientPhone, `💬 *Message from ${doctor?.name || cycle.centerName}*\n\n${text.slice(0, 900)}\n\nReply in the app: ${ivfUrl('ivf.html')}`));
+    fire(say('ivf_updates', cycle.patientPhone, `💬 *Message from ${doctor?.name || cycle.centerName}*\n\n${text.slice(0, 900)}\n\nReply in the app: ${ivfUrl('ivf.html')}`));
     res.json(m);
   }));
 

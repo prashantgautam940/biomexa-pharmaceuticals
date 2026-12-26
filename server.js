@@ -15,6 +15,7 @@ const { summarizeAdherence, dedupeDoses } = require('./vitals/adherence');
 const { parseVitalsFromText } = require('./vitals/parse');
 const { buildVitalsProgress } = require('./vitals/progress');
 const waTpl = require('./msg91/templates');
+const msgSwitch = require('./msg91/switches'); // Admin → Messages: on/off per kind of WhatsApp message
 const { buildInvoicePdf, gstSplit, seller: invoiceSeller } = require('./invoice/invoice');
 const { buildJourneyPdf, analyseJourney } = require('./report/journey');
 const ivfCare = require('./ivf/routes'); // Biomexa IVF Care — separate module, mounted near the end of this file
@@ -684,6 +685,7 @@ function waNumber(phone) {
 // named variables used in the real approved template — if you ever recreate the template with
 // different variable names, update these keys to match or sends will fail with a mismatch error.
 async function sendDoseReminderTemplate(phone, medicineName, dosage) {
+  const off = await msgSwitch.gate('dose'); if (off) return off;
   if (!MSG91_CONFIGURED) {
     return { success: false, provider: 'msg91_not_configured' };
   }
@@ -738,6 +740,7 @@ let MSG91_RISK_TEMPLATE_NAME = process.env.MSG91_RISK_TEMPLATE_NAME || null;
 const MSG91_RISK_TEMPLATE_NAMESPACE = process.env.MSG91_RISK_TEMPLATE_NAMESPACE || '';
 
 async function sendRiskAlertTemplate(phone, patientName, riskLevel, reason) {
+  const off = await msgSwitch.gate('risk'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_RISK_TEMPLATE_NAME) {
     return { success: false, provider: 'msg91_risk_template_not_configured' };
   }
@@ -803,6 +806,7 @@ let MSG91_DOCTOR_ALERT_TEMPLATE_NAME = process.env.MSG91_DOCTOR_ALERT_TEMPLATE_N
 const MSG91_DOCTOR_ALERT_TEMPLATE_NAMESPACE = process.env.MSG91_DOCTOR_ALERT_TEMPLATE_NAMESPACE || '';
 
 async function sendDoctorAlertTemplate(doctorPhone, patientName, patientPhone, severity, reason) {
+  const off = await msgSwitch.gate('doctor_alert'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_DOCTOR_ALERT_TEMPLATE_NAME) {
     return { success: false, provider: 'msg91_doctor_alert_template_not_configured' };
   }
@@ -867,6 +871,7 @@ let MSG91_WELCOME_TEMPLATE_NAME = process.env.MSG91_WELCOME_TEMPLATE_NAME || nul
 const MSG91_WELCOME_TEMPLATE_NAMESPACE = process.env.MSG91_WELCOME_TEMPLATE_NAMESPACE || '';
 
 async function sendWelcomeTemplate(phone, patientName) {
+  const off = await msgSwitch.gate('welcome'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_WELCOME_TEMPLATE_NAME) {
     return { success: false, provider: 'msg91_welcome_template_not_configured' };
   }
@@ -942,6 +947,7 @@ function sanitizeTemplateParam(text, maxLen = 300) {
 }
 
 async function sendTreatmentReportTemplate(phone, patientName, drugName, adherenceRate, effectivenessLabel, topInsight) {
+  const off = await msgSwitch.gate('treatment_report'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_TREATMENT_REPORT_TEMPLATE_NAME) {
     return { success: false, provider: 'msg91_treatment_report_template_not_configured' };
   }
@@ -1012,6 +1018,7 @@ let MSG91_REPORT_ANALYSIS_TEMPLATE_NAME = process.env.MSG91_REPORT_ANALYSIS_TEMP
 const MSG91_REPORT_ANALYSIS_TEMPLATE_NAMESPACE = process.env.MSG91_REPORT_ANALYSIS_TEMPLATE_NAMESPACE || MSG91_TEMPLATE_NAMESPACE;
 
 async function sendReportAnalysisTemplate(phone, patientName, fileName, summary) {
+  const off = await msgSwitch.gate('report_analysis'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_REPORT_ANALYSIS_TEMPLATE_NAME) {
     return { success: false, provider: 'msg91_report_analysis_template_not_configured' };
   }
@@ -1085,6 +1092,7 @@ let MSG91_OTP_TEMPLATE_NAME = process.env.MSG91_OTP_TEMPLATE_NAME || null;
 const MSG91_OTP_TEMPLATE_NAMESPACE = process.env.MSG91_OTP_TEMPLATE_NAMESPACE || MSG91_TEMPLATE_NAMESPACE;
 
 async function sendPasswordResetOTPTemplate(phone, accountName, otp, expiryMinutes) {
+  const off = await msgSwitch.gate('otp'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_OTP_TEMPLATE_NAME) {
     return { success: false, provider: 'msg91_otp_template_not_configured' };
   }
@@ -1256,6 +1264,7 @@ let MSG91_LOGIN_TEMPLATE_NAME = process.env.MSG91_LOGIN_TEMPLATE_NAME || null;
 const MSG91_LOGIN_TEMPLATE_NAMESPACE = process.env.MSG91_LOGIN_TEMPLATE_NAMESPACE || MSG91_TEMPLATE_NAMESPACE;
 
 async function sendLoginTemplate(phone, patientName, statusLine) {
+  const off = await msgSwitch.gate('login'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_LOGIN_TEMPLATE_NAME) {
     return { success: false, provider: 'msg91_login_template_not_configured' };
   }
@@ -1386,6 +1395,7 @@ async function sendResetEmail(toEmail, otp, name) {
 // (same API family, minus "/bulk/"), which matches MSG91's documented "Send message (once
 // session started)" operation for free text.
 async function sendMsg91Text(phone, message) {
+  const off = await msgSwitch.gate(); if (off) return off;
   if (!MSG91_CONFIGURED) return { success: false, provider: 'msg91_not_configured' };
   try {
     const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/', {
@@ -1415,6 +1425,7 @@ async function sendMsg91Text(phone, message) {
 // MSG91 is Biomexa's sole WhatsApp provider — CallMeBot and Twilio have both been removed.
 // userApiKey is accepted for backward compatibility with old call sites but is no longer used.
 async function sendWhatsAppFree(phone, message, userApiKey) {
+  const off = await msgSwitch.gate(); if (off) return off;
   if (MSG91_CONFIGURED) {
     const msg91Result = await sendMsg91Text(phone, message);
     if (msg91Result.success) return msg91Result;
@@ -1427,6 +1438,12 @@ async function sendWhatsAppFree(phone, message, userApiKey) {
   return { success: false, provider: 'none' };
 }
 
+// Plain messages have no template to tell them apart, so each one says which switch it belongs to.
+function sendAs(kind, phone, message) { return msgSwitch.typed(kind, () => sendWhatsAppFree(phone, message)); }
+// For buttons in the admin panel: explain why nothing was sent instead of "failed".
+const switchGuard = kind => async (req, res, next) => (await msgSwitch.isOn(kind)) ? next()
+  : res.status(409).json({ message: `Not sent — "${msgSwitch.label(kind)}" is switched off. Switch it on in Admin → Messages.`, switchedOff: kind });
+
 // ===== SAMPLE REPORT (PDF) — shows new contacts what Biomexa gives them =====
 // Hosted on the website (sample-report.pdf, demo data only). Sent as a WhatsApp document:
 // as a normal message inside the 24-hour window, or as the header of the optional sign-up
@@ -1434,6 +1451,7 @@ async function sendWhatsAppFree(phone, message, userApiKey) {
 const SAMPLE_REPORT_URL = process.env.SAMPLE_REPORT_URL || 'https://biomexapharmaceuticals.com/sample-report.pdf';
 const SAMPLE_REPORT_FILENAME = 'Biomexa sample health report.pdf';
 async function sendMsg91Document(phone, url, filename, caption) {
+  const off = await msgSwitch.gate(); if (off) return off;
   if (!MSG91_CONFIGURED) return { success: false, provider: 'msg91_not_configured' };
   try {
     const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/', {
@@ -1490,6 +1508,7 @@ async function whatsappWindowOpen(phone) {
 let MSG91_IVF_UPDATE_TEMPLATE_NAME = process.env.MSG91_IVF_UPDATE_TEMPLATE_NAME || null;
 const MSG91_IVF_UPDATE_TEMPLATE_NAMESPACE = process.env.MSG91_IVF_UPDATE_TEMPLATE_NAMESPACE || MSG91_TEMPLATE_NAMESPACE;
 async function sendIvfUpdateTemplate(phone, title, details) {
+  const off = await msgSwitch.gate('ivf_updates'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_IVF_UPDATE_TEMPLATE_NAME) return { success: false, provider: 'msg91_ivf_update_template_not_configured' };
   try {
     const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
@@ -1537,6 +1556,7 @@ async function sendIvfUpdateTemplate(phone, title, details) {
 let MSG91_RENEWAL_TEMPLATE_NAME = process.env.MSG91_RENEWAL_TEMPLATE_NAME || null;
 const MSG91_RENEWAL_TEMPLATE_NAMESPACE = process.env.MSG91_RENEWAL_TEMPLATE_NAMESPACE || MSG91_TEMPLATE_NAMESPACE;
 async function sendRenewalTemplate(phone, firstName, statusLine, treatmentLine) {
+  const off = await msgSwitch.gate('renewal'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_RENEWAL_TEMPLATE_NAME) return { success: false, provider: 'msg91_renewal_template_not_configured' };
   try {
     const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
@@ -2312,10 +2332,10 @@ app.post('/api/quick-reminder', signupLimiter, async (req, res) => {
     // patients have likely already messaged in before, so plain text is fine for them.
     let waResult;
     if (isNewAccount && MSG91_CONFIGURED) {
-      waResult = await sendDoseReminderTemplate(phone, medicineName, dosage || '');
-      if (!waResult.success) waResult = await sendWhatsAppFree(phone, msg);
+      waResult = await msgSwitch.typed('medicine_added', () => sendDoseReminderTemplate(phone, medicineName, dosage || ''));
+      if (!waResult.success) waResult = await sendAs('medicine_added', phone, msg);
     } else {
-      waResult = await sendWhatsAppFree(phone, msg);
+      waResult = await sendAs('medicine_added', phone, msg);
     }
 
     res.json({
@@ -2389,6 +2409,7 @@ app.post('/api/quick-vitals', signupLimiter, async (req, res) => {
 let MSG91_ORDER_TEMPLATE_NAME = process.env.MSG91_ORDER_TEMPLATE_NAME || null;
 const MSG91_ORDER_TEMPLATE_NAMESPACE = process.env.MSG91_ORDER_TEMPLATE_NAMESPACE || MSG91_TEMPLATE_NAMESPACE;
 async function sendOrderTemplate(phone, firstName, statusLine, details) {
+  const off = await msgSwitch.gate('order'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_ORDER_TEMPLATE_NAME) return { success: false, provider: 'msg91_order_template_not_configured' };
   try {
     const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
@@ -2531,7 +2552,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
 
     sendOrderNotificationEmail(order).catch(() => {});
     if (process.env.ADMIN_NOTIFY_PHONE) {
-      sendWhatsAppFree(
+      sendAs('admin_notice', 
         process.env.ADMIN_NOTIFY_PHONE,
         `🛒 *New Order ${orderRef(order)}*\n\n${order.productName} × ${order.quantity}\n${order.customerName} — ${order.phone}\n${order.address}${order.notes ? '\n\nNotes: ' + order.notes : ''}\n${rxText}\n\n- Biomexa Team`
       ).catch(() => {});
@@ -2932,7 +2953,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
 
     if (!isAdmin) {
       const confirmMsg = `✅ *Password Reset Successful*\n\nYour Biomexa password has been reset successfully.\n\nIf you didn't do this, please contact support immediately.\n\n- Biomexa Team`;
-      sendWhatsAppFree(phone, confirmMsg);
+      sendAs('otp', phone, confirmMsg);
     }
 
     res.json({ message: 'Password reset successful. Please login with your new password.' });
@@ -3456,7 +3477,7 @@ app.post('/api/patient/test-whatsapp', auth, async (req, res) => {
     const patient = await Patient.findOne({ phone: req.user.phone });
     if (!patient) return res.status(404).json({ message: 'Patient not found' });
 
-    const result = await sendWhatsAppFree(patient.phone, `🧪 *Test message from Biomexa*\n\nIf you're reading this on WhatsApp, your reminders are connected and working.\n\n- Biomexa Team`);
+    const result = await sendAs('test', patient.phone, `🧪 *Test message from Biomexa*\n\nIf you're reading this on WhatsApp, your reminders are connected and working.\n\n- Biomexa Team`);
     if (!result.success) return res.status(500).json({ message: 'Could not deliver a test message right now — please try again in a moment.' });
     res.json({ message: 'Test message sent — check your WhatsApp.' });
   } catch (err) {
@@ -3568,7 +3589,7 @@ app.post('/api/medicines', auth, async (req, res) => {
     // Send confirmation WhatsApp
     const durationNote = days ? `\n📅 This reminder will run for ${days} day${days > 1 ? 's' : ''} and then stop automatically.` : '';
     const confirmMsg = `💊 *Medicine Added*\n\n${name} — ${dosage}\n⏰ ${timesLabel}\n${foodNote ? '🍽️ ' + foodNote + '\n' : ''}${durationNote}\n${scheduleNote}\n\n- Biomexa Team`;
-    sendWhatsAppFree(req.user.phone, confirmMsg);
+    sendAs('medicine_added', req.user.phone, confirmMsg);
 
     res.json({ message: `Medicine added with ${times.length} reminder time${times.length > 1 ? 's' : ''}.`, medicines: patient.medicines });
   } catch (err) {
@@ -3697,7 +3718,7 @@ app.post('/api/doses/:id/confirm', auth, async (req, res) => {
     // Send confirmation WhatsApp
     const patient = await Patient.findOne({ phone: req.user.phone });
     const confirmMsg = `✅ *Dose Confirmed*\n\n${dose.medicineName} — ${dose.dosage}\n⏰ Taken at ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}\n\nGreat job staying on track! 💪\n\n- Biomexa Team`;
-    sendWhatsAppFree(req.user.phone, confirmMsg);
+    sendAs('replies', req.user.phone, confirmMsg);
 
     res.json({ message: 'Dose confirmed', dose });
   } catch (err) {
@@ -3801,6 +3822,7 @@ let MSG91_COURSE_TEMPLATE_NAME = process.env.MSG91_COURSE_TEMPLATE_NAME || null;
 const MSG91_COURSE_TEMPLATE_NAMESPACE = process.env.MSG91_COURSE_TEMPLATE_NAMESPACE || MSG91_TEMPLATE_NAMESPACE;
 
 async function sendCourseTemplate(phone, patientName, medicineName, summaryLine) {
+  const off = await msgSwitch.gate('refill'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_COURSE_TEMPLATE_NAME) {
     return { success: false, provider: 'msg91_course_template_not_configured' };
   }
@@ -3920,6 +3942,7 @@ app.get('/api/course-report/:pid/:mid/:sig/:file?', async (req, res) => {
 // Sends the report: inside WhatsApp's 24-hour window as a PDF document with a short note; outside
 // it, the approved treatment-report template carries the summary and the PDF link.
 async function sendCourseJourneyReport(patient, med, opts = {}) {
+  const off = await msgSwitch.gate('course_report'); if (off) return off;
   // A twice-daily medicine is stored as one entry per time — send one report for the whole course.
   const siblings = patient.medicines.filter(m => m.name === med.name && String(m.startDate) === String(med.startDate));
   if (!opts.force && siblings.some(m => m.reportSentAt && Date.now() - new Date(m.reportSentAt) < 3 * 86400000)) return { success: true, already: true };
@@ -3969,7 +3992,7 @@ async function replyWithCourseReport(phone) {
   return sendWhatsAppFree(phone, `📄 We don't have a report for this number yet. Log in to your Biomexa portal to see your health records: ${login}\n\nNew here? Reply *HI* and we'll help you set up free medicine reminders.\n\n- Biomexa Team`);
 }
 // Admin: send (or re-send) the course report for one finished medicine from the Reminder Center.
-app.post('/api/admin/patients/course-report', adminAuth, async (req, res) => {
+app.post('/api/admin/patients/course-report', adminAuth, switchGuard('course_report'), async (req, res) => {
   try {
     const name = String(req.body?.medicine || '').trim().toLowerCase();
     const pats = await Patient.find({ phone: { $in: phoneVariants(req.body?.phone) } });
@@ -4088,12 +4111,12 @@ async function processCompletedCourses() {
 
         const { summaryLine, full } = courseMessages(patient, med);
         const result = await sendCourseMessage(patient.phone, patient.name, med.name, summaryLine, full);
-        if (!result.success) {
+        if (!result.success && !result.off) {
           // Delivery failed outright (MSG91 down) — release the claim so the next check retries.
           await Patient.updateOne({ _id: patient._id, 'medicines._id': med._id }, { $set: { 'medicines.$.followUpStage': 0 } });
           med.followUpStage = 0;
         }
-        console.log(`📨 Refill message for ${med.name}${med.stoppedByPatient ? ' (removed by patient)' : ''} → ${patient.phone}: ${result.success ? 'sent' : 'failed, will retry'}`);
+        console.log(`📨 Refill message for ${med.name}${med.stoppedByPatient ? ' (removed by patient)' : ''} → ${patient.phone}: ${result.success ? 'sent' : result.off ? 'switched off, not sent' : 'failed, will retry'}`);
       }
       if (changed) {
         // Only the active/completedAt flags were changed in memory; stages were written atomically above.
@@ -4164,6 +4187,7 @@ function adAccessLine(records) {
 }
 
 async function sendAdTemplate(phone, patientName, accessLine) {
+  const off = await msgSwitch.gate('ad'); if (off) return false;
   try {
     const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
       method: 'POST',
@@ -4203,6 +4227,7 @@ let lastAdRunDate = null;
 async function processProductAds(now = new Date()) {
   const today = localDateStr(now);
   if (lastAdRunDate === today || now.getHours() < AD_SEND_HOUR || now.getHours() >= 20) return;
+  if (!(await msgSwitch.isOn('ad')) || lastAdRunDate === today) return;
   lastAdRunDate = today;
   if (!MSG91_CONFIGURED || !MSG91_AD_TEMPLATE_NAME) {
     console.log('ℹ️ 10-day product message skipped — set MSG91_AD_TEMPLATE_NAME once the marketing template is approved');
@@ -4301,12 +4326,16 @@ cron.schedule('* * * * *', async () => {
     // silently never reminded for the rest of the day, since the clock only moves forward and
     // that exact minute never comes again. Now catches up on anything still pending at or before
     // now, so a missed minute gets its reminder on the very next tick instead of being lost.
-    const pendingDoses = await Dose.find({
+    const dosesOn = await msgSwitch.isOn('dose'), reminderFrom = (await msgSwitch.onSince('dose')) - 10 * 60000;
+    if (!dosesOn) console.log('🔕 Dose reminders are switched off in Admin → Messages');
+    let pendingDoses = dosesOn ? await Dose.find({
       scheduledDate: today,
       scheduledTime: { $lte: currentTime },
       status: 'pending',
       sentReminder: false
-    });
+    }) : [];
+    // Just switched back on: reminders that came due while it was off are not sent late in one go.
+    if (reminderFrom) pendingDoses = pendingDoses.filter(d => new Date(`${d.scheduledDate}T${d.scheduledTime}:00`).getTime() >= reminderFrom);
 
     console.log(`📋 Found ${pendingDoses.length} dose(s) due at or before ${currentTime}`);
 
@@ -4355,7 +4384,7 @@ cron.schedule('* * * * *', async () => {
 
       if (!sentVia) {
         const message = `⏰ *Dose Reminder*\n\nHello ${patient.name},\n\nIt's time to take your medicine:\n*${dose.medicineName}* — ${dose.dosage}\n\n${dose.foodNote ? '🍽️ ' + dose.foodNote + '\n\n' : ''}Reply CONFIRM once you've taken it.\n\n- Biomexa Team`;
-        const result = await sendWhatsAppFree(dose.patientPhone, message);
+        const result = await sendAs('dose', dose.patientPhone, message);
         if (result.success) sentVia = 'fallback';
       }
 
@@ -4635,7 +4664,7 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
     if (!buttonText && patient && (AD_STOP_RE.test(freeText) || AD_START_RE.test(freeText))) {
       const optOut = AD_STOP_RE.test(freeText);
       await Patient.updateOne({ _id: patient._id }, { adOptOut: optOut });
-      await sendWhatsAppFree(phone, optOut
+      await sendAs('replies', phone, optOut
         ? '✅ Done — you won\'t get Biomexa product messages any more. Your medicine reminders carry on as normal.\n\nReply START to receive them again.'
         : '✅ You\'ll get Biomexa product updates again (about once every 10 days). Reply STOP any time to opt out.');
       return;
@@ -4645,12 +4674,12 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
     if (patient && /^\s*(invoice|receipt|bill|gst invoice|my invoice)\s*[.!]*\s*$/i.test(freeText || buttonText || '')) {
       const first = String(patient.name || '').trim().split(/\s+/)[0] || 'there';
       const last = await Payment.findOne({ patientPhone: { $in: phoneVariants(phone) }, status: { $in: ['paid', 'refunded'] } }).sort({ paidAt: -1 });
-      if (!last) { await sendWhatsAppFree(phone, `Hi ${first}, we couldn't find a Biomexa Care payment on this number yet. Reply PAY to get your payment link.\n\n- Biomexa Team`); return; }
+      if (!last) { await sendAs('receipt', phone, `Hi ${first}, we couldn't find a Biomexa Care payment on this number yet. Reply PAY to get your payment link.\n\n- Biomexa Team`); return; }
       const inv = await ensureInvoice(last);
       const url = invoiceUrlFor(inv);
-      await sendWhatsAppFree(phone, `🧾 Hi ${first}, here is your ${invoiceSeller().gstin ? 'GST tax invoice' : 'receipt'} ${inv.invoiceNo} for Biomexa Care (₹${(inv.amount || 0) / 100}).\n\nDownload: ${url}\n\n- Biomexa Team`);
-      await sendMsg91Document(phone, url, invoiceFileName(inv), `🧾 Invoice ${inv.invoiceNo} — Biomexa Care`);
-      await logPaymentEvent(inv.orderId, 'invoice_sent', `${inv.invoiceNo} · INVOICE reply`);
+      const billed = await sendAs('receipt', phone, `🧾 Hi ${first}, here is your ${invoiceSeller().gstin ? 'GST tax invoice' : 'receipt'} ${inv.invoiceNo} for Biomexa Care (₹${(inv.amount || 0) / 100}).\n\nDownload: ${url}\n\n- Biomexa Team`);
+      await msgSwitch.typed('receipt', () => sendMsg91Document(phone, url, invoiceFileName(inv), `🧾 Invoice ${inv.invoiceNo} — Biomexa Care`));
+      await logPaymentEvent(inv.orderId, billed?.off ? 'invoice_not_sent' : 'invoice_sent', `${inv.invoiceNo} · INVOICE reply`);
       return;
     }
 
@@ -4662,7 +4691,7 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
         ? `Hi ${first}, your Biomexa Care ${a.planName} plan is active until ${new Date(a.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}. Paying now adds the new plan after that date — nothing is lost.`
         : `Hi ${first}, here are your Biomexa Care payment links 👇`;
       const pay = PAYMENTS_CONFIGURED ? await payLinksText(phone, 'whatsapp') : null;
-      await sendWhatsAppFree(phone, pay && pay.monthly
+      await sendAs('pay_link', phone, pay && pay.monthly
         ? `${head}\n\n${pay.full}\n\nTap a link → choose GPay / PhonePe / Paytm or any UPI app → done. Your plan starts the moment you pay and you'll get a receipt here.\n\n- Biomexa Team`
         : `${head}\n\nPlans from ₹99/month: ${SITE_URL}/subscribe.html\n\n- Biomexa Team`);
       return;
@@ -4694,7 +4723,7 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
         const planned = await Dose.findById(convo.doseId).select('scheduledTime scheduledDate originalTime originalDate').lean();
         await Dose.findByIdAndUpdate(convo.doseId, { scheduledTime: `${hh}:${mm}`, scheduledDate: localDateStr(snoozeTime), sentReminder: false,
           ...(planned && !planned.originalTime ? { originalTime: planned.scheduledTime, originalDate: planned.scheduledDate } : {}) });
-        await sendWhatsAppFree(phone, `⏰ No problem — we'll remind you again in about 20 minutes.`);
+        await sendAs('replies', phone, `⏰ No problem — we'll remind you again in about 20 minutes.`);
         await ConversationState.findOneAndUpdate({ patientPhone: phone }, { state: null, doseId: null, updatedAt: new Date() });
         return;
       }
@@ -4703,10 +4732,10 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
         await Dose.findByIdAndUpdate(convo.doseId, { status: took ? 'taken' : 'missed' });
 
         if (took) {
-          await sendWhatsAppFree(phone, '✅ Logged as taken!\n\n📋 *Quick check-in*\n\nGot all 4? Just copy the numbers below (skip the words in brackets):\n\n```\n120/80(BP) 98.6(Temp) 72(Pulse) 110(Sugar)\n```\n\nOnly have some? Use labels instead:\n"temp 99", "sugar 110" or "BP 120/80, pulse 72"\n\nOr reply "skip".');
+          await sendAs('replies', phone, '✅ Logged as taken!\n\n📋 *Quick check-in*\n\nGot all 4? Just copy the numbers below (skip the words in brackets):\n\n```\n120/80(BP) 98.6(Temp) 72(Pulse) 110(Sugar)\n```\n\nOnly have some? Use labels instead:\n"temp 99", "sugar 110" or "BP 120/80, pulse 72"\n\nOr reply "skip".');
           await ConversationState.findOneAndUpdate({ patientPhone: phone }, { state: 'awaiting_vitals', updatedAt: new Date() });
         } else {
-          await sendWhatsAppFree(phone, `Noted — marked as not taken. Please try to take it as soon as possible, or reach out to your doctor via the Biomexa app if you're having trouble with this medicine.`);
+          await sendAs('replies', phone, `Noted — marked as not taken. Please try to take it as soon as possible, or reach out to your doctor via the Biomexa app if you're having trouble with this medicine.`);
           await ConversationState.findOneAndUpdate({ patientPhone: phone }, { state: null, doseId: null, updatedAt: new Date() });
         }
       }
@@ -4715,7 +4744,7 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
 
     if (convo && convo.state === 'awaiting_vitals') {
       if (/^skip$/i.test(freeText.trim())) {
-        await sendWhatsAppFree(phone, `No problem — see you at the next dose! 💪`);
+        await sendAs('replies', phone, `No problem — see you at the next dose! 💪`);
         await ConversationState.findOneAndUpdate({ patientPhone: phone }, { state: null, updatedAt: new Date() });
         return;
       }
@@ -4723,15 +4752,15 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
       const parsed = parseVitalsFromText(freeText);
       const { clean: vitals, rejected } = cleanVitals(parsed);
       if (rejected.length && Object.keys(vitals).length === 0) {
-        await sendWhatsAppFree(phone, `Hmm, that reading looks like a typo: ${rejected.join(', ')}.\n\nPlease check and send it again, e.g. "BP 120/80, sugar 110" — or reply "skip".`);
+        await sendAs('replies', phone, `Hmm, that reading looks like a typo: ${rejected.join(', ')}.\n\nPlease check and send it again, e.g. "BP 120/80, sugar 110" — or reply "skip".`);
         return;
       }
       if (Object.keys(vitals).length === 0 && parsed.unread.length) {
-        await sendWhatsAppFree(phone, `I couldn't tell what ${parsed.unread.join(', ')} is, so nothing was saved.\n\nPlease send it with its name, e.g. "sugar 110", "pulse 72", "temp 99" or "BP 120/80" — or reply "skip".`);
+        await sendAs('replies', phone, `I couldn't tell what ${parsed.unread.join(', ')} is, so nothing was saved.\n\nPlease send it with its name, e.g. "sugar 110", "pulse 72", "temp 99" or "BP 120/80" — or reply "skip".`);
         return;
       }
       if (Object.keys(vitals).length === 0) {
-        await sendWhatsAppFree(phone, 'Sorry, I couldn\'t read any numbers from that.\n\nGot all 4? Copy the numbers below (skip the bracketed words):\n```\n120/80(BP) 98.6(Temp) 72(Pulse) 110(Sugar)\n```\n\nOnly some? Use labels:\n"temp 99", "sugar 110" or "BP 120/80"\n\nOr reply "skip".');
+        await sendAs('replies', phone, 'Sorry, I couldn\'t read any numbers from that.\n\nGot all 4? Copy the numbers below (skip the bracketed words):\n```\n120/80(BP) 98.6(Temp) 72(Pulse) 110(Sugar)\n```\n\nOnly some? Use labels:\n"temp 99", "sugar 110" or "BP 120/80"\n\nOr reply "skip".');
         return;
       }
 
@@ -4760,7 +4789,7 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
       // patient and an available doctor. The "logged" confirmation still goes out either way.
       const alert = patient ? await triggerRiskAlert(patient, vitals) : null;
       if (!alert) {
-        await sendWhatsAppFree(phone, `📊 Logged: ${summary}. Thanks — this is saved to your Biomexa dashboard now.`);
+        await sendAs('replies', phone, `📊 Logged: ${summary}. Thanks — this is saved to your Biomexa dashboard now.`);
       }
       await ConversationState.findOneAndUpdate({ patientPhone: phone }, { state: null, doseId: null, updatedAt: new Date() });
       return;
@@ -4886,7 +4915,7 @@ app.post('/api/doctors/register', signupLimiter, async (req, res) => {
     console.log(`🩺 New doctor sign-up awaiting approval: Dr. ${name} (${cleanPhone}), licence ${doctor.licenseNumber}`);
 
     const welcomeMsg = `👨‍⚕️ *Thanks for joining Biomexa, Dr. ${name}!*\n\nWe've received your details and our team is verifying your medical licence (${doctor.licenseNumber}). This usually takes up to 24 hours.\n\nWe'll message you here as soon as your account is approved — you can then log in, see patients and receive connect requests.\n\n- Biomexa Team`;
-    sendWelcomeMessage(cleanPhone, `Dr. ${name}`, welcomeMsg);
+    msgSwitch.typed('doctor_account', () => sendWelcomeMessage(cleanPhone, `Dr. ${name}`, welcomeMsg));
 
     res.json({ message: 'Your account has been created and is awaiting verification.', pending: true, doctor: { name, phone: cleanPhone, specialty: doctor.specialty } });
   } catch (err) {
@@ -5117,7 +5146,7 @@ app.post('/api/doctors/test-whatsapp', doctorAuth, async (req, res) => {
     const doctor = await Doctor.findById(req.doctor.id);
     if (!doctor) return res.status(404).json({ message: 'Doctor not found' });
 
-    const result = await sendWhatsAppFree(doctor.phone, `🧪 *Test message from Biomexa*\n\nIf you're reading this on WhatsApp, patient connect alerts will reach you.\n\n- Biomexa Team`);
+    const result = await sendAs('test', doctor.phone, `🧪 *Test message from Biomexa*\n\nIf you're reading this on WhatsApp, patient connect alerts will reach you.\n\n- Biomexa Team`);
     if (!result.success) return res.status(500).json({ message: 'Could not deliver a test message right now — please try again in a moment.' });
     res.json({ message: 'Test message sent — check your WhatsApp.' });
   } catch (err) {
@@ -5151,7 +5180,7 @@ app.post('/api/doctors/:id/connect', auth, requirePremium('doctor'), async (req,
 
     const flag = urgency === 'high' ? '🚨 *HIGH RISK PATIENT — PLEASE RESPOND PROMPTLY*' : '📩 *New Patient Connect Request*';
     const doctorMsg = `${flag}\n\nPatient: ${patientName || 'Anonymous'}\nContact: ${patientPhone || 'Not shared'}\n${message ? 'Note: ' + message + '\n' : ''}\nvia Biomexa Connect\n- Biomexa Team`;
-    const result = await sendWhatsAppFree(doctor.phone, doctorMsg);
+    const result = await sendAs('doctor_request', doctor.phone, doctorMsg);
 
     await ConnectRequest.create({
       doctorId: doctor._id, doctorName: doctor.name, patientName, patientPhone,
@@ -5840,7 +5869,7 @@ app.post('/api/admin/doctors/:id/:action', adminAuth, async (req, res) => {
       : next === 'rejected'
         ? `Dr. ${dn}, we couldn't approve your Biomexa doctor account.\n\nReason: ${note}\n\nIf you think this is a mistake, please reply to this message with your details.\n\n- Biomexa Team`
         : `Dr. ${dn}, your Biomexa doctor account has been suspended.\n\nReason: ${note}\n\nPlease reply to this message if you have questions.\n\n- Biomexa Team`;
-    const wa = await sendWhatsAppFree(doctor.phone, msg);
+    const wa = await sendAs('doctor_account', doctor.phone, msg);
     console.log(`🩺 Doctor ${doctor.phone} -> ${next} by ${update.reviewedBy}${note ? ` (${note})` : ''}`);
     res.json({ message: `Dr. ${dn} is now ${next === 'verified' ? 'approved' : next}.`, doctor, whatsappSent: !!wa?.success });
   } catch (err) {
@@ -6093,6 +6122,7 @@ function receiptTemplateName() {
   return t && t.status === 'APPROVED' ? RECEIPT_TEMPLATE : null;
 }
 async function sendReceiptTemplate(phone, first, amount, planText, endTxt, invoiceNo, url) {
+  const off = await msgSwitch.gate('receipt'); if (off) return off;
   const name = receiptTemplateName();
   if (!MSG91_CONFIGURED || !name || !url) return { success: false, provider: 'not_configured' };
   try {
@@ -6131,6 +6161,8 @@ async function sendPaymentReceipt(payIn) {
     const g = gstSplit(plan.price, s.rate, false);
     const gstLine = s.gstin ? `\n₹${plan.price} = ₹${g.taxable.toFixed(2)} + GST ₹${g.tax.toFixed(2)} (CGST ₹${g.cgst.toFixed(2)} + SGST ₹${g.sgst.toFixed(2)})` : '';
     const text = `✅ *Payment received — welcome to Biomexa Care!*\n\nHi ${first}, your ${plan.name} plan (₹${plan.price}) is active until *${endTxt}*.\n\nUnlocked for you:\n• Talk to a Doctor\n• Treatment reports on WhatsApp\n• AI prescription & lab report analysis\n• Reminders for all your medicines\n\n🧾 ${s.gstin ? 'Tax invoice' : 'Receipt'} ${pay.invoiceNo}${gstLine}\nDownload: ${url}\nPayment ID: ${pay.paymentId}\n\nReply INVOICE any time to get it again.\n\n- Biomexa Team`;
+    const off = await msgSwitch.gate('receipt');
+    if (off) { await logPaymentEvent(pay.orderId, 'invoice_not_sent', `${pay.invoiceNo} · switched off in Admin → Messages`); return; }
     if (await whatsappWindowOpen(pay.patientPhone)) {
       await sendWhatsAppFree(pay.patientPhone, text);
       if (url) await sendMsg91Document(pay.patientPhone, url, file, `🧾 ${s.gstin ? 'Tax invoice' : 'Payment receipt'} ${pay.invoiceNo} — Biomexa Care ${plan.name}, ₹${plan.price}`);
@@ -6290,15 +6322,15 @@ app.post('/api/subscription/send-link', quickPayLimiter, async (req, res) => {
     if (!l) return res.status(502).json({ message: 'Could not create the payment link — please try again.' });
     const first = String(f.patient.name || '').trim().split(/\s+/)[0] || 'there';
     const text = `💳 Hi ${first}, here is your Biomexa Care payment link:\n\n*${plan.name} — ₹${plan.price}*\n${l.url}\n\nTap it, choose your UPI app (or card / net banking) and you're done — no login needed. Your plan starts the moment you pay.\n\n- Biomexa Team`;
-    let sent = (await whatsappWindowOpen(f.patient.phone)) ? await sendWhatsAppFree(f.patient.phone, text) : null;
-    if (!sent?.success && MSG91_RENEWAL_TEMPLATE_NAME) sent = await sendRenewalTemplate(f.patient.phone, first, `your Biomexa Care ${plan.name} payment link (₹${plan.price}) is ${l.url} — pay in one tap`, 'tap the link, choose your UPI app and you are done');
+    let sent = (await whatsappWindowOpen(f.patient.phone)) ? await sendAs('pay_link', f.patient.phone, text) : null;
+    if (!sent?.success && MSG91_RENEWAL_TEMPLATE_NAME) sent = await msgSwitch.typed('pay_link', () => sendRenewalTemplate(f.patient.phone, first, `your Biomexa Care ${plan.name} payment link (₹${plan.price}) is ${l.url} — pay in one tap`, 'tap the link, choose your UPI app and you are done'));
     linkSendLimit.set(k, Date.now());
     res.json({ message: sent?.success ? 'Payment link sent on WhatsApp ✅ — open WhatsApp and tap it.' : 'We could not reach your WhatsApp — use the link below instead.', url: l.url, sent: !!sent?.success });
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 // Admin: send a patient their Biomexa Care payment link on WhatsApp (Reminder Center button).
 // Free text inside the 24-hour window, otherwise the approved renewal template carries the link.
-app.post('/api/admin/patients/send-pay-link', adminAuth, async (req, res) => {
+app.post('/api/admin/patients/send-pay-link', adminAuth, switchGuard('pay_link'), async (req, res) => {
   try {
     if (!PAYMENTS_CONFIGURED) return res.status(503).json({ message: 'Razorpay is not set up on the server.' });
     const plan = SUBSCRIPTION_PLANS[req.body?.plan] || SUBSCRIPTION_PLANS.monthly;
@@ -6319,8 +6351,8 @@ app.post('/api/admin/patients/send-pay-link', adminAuth, async (req, res) => {
       // Plain text only reaches them if they messaged us in the last 24 h — otherwise WhatsApp drops it
       // silently (MSG91 still says "sent"), so outside the window the approved template carries the link.
       let sent, via;
-      if (await whatsappWindowOpen(ph)) { sent = await sendWhatsAppFree(ph, text); via = 'message'; }
-      if (!sent?.success && MSG91_RENEWAL_TEMPLATE_NAME) { sent = await sendRenewalTemplate(ph, first, `your Biomexa Care ${plan.name} payment link (₹${plan.price}) is ${l.url} — ${why}`, 'tap the link, choose your UPI app (or card / net banking) and you are done — no login needed'); via = 'template'; }
+      if (await whatsappWindowOpen(ph)) { sent = await sendAs('pay_link', ph, text); via = 'message'; }
+      if (!sent?.success && MSG91_RENEWAL_TEMPLATE_NAME) { sent = await msgSwitch.typed('pay_link', () => sendRenewalTemplate(ph, first, `your Biomexa Care ${plan.name} payment link (₹${plan.price}) is ${l.url} — ${why}`, 'tap the link, choose your UPI app (or card / net banking) and you are done — no login needed')); via = 'template'; }
       linkSendLimit.set(k, Date.now());
       results.push({ phone: ph, ok: !!sent?.success, url: l.url, via, why: sent?.success ? '' : 'WhatsApp did not accept the message' });
     }
@@ -6576,7 +6608,7 @@ app.get('/api/admin/payments/:orderId/invoice', adminAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 // Send the invoice to the patient on WhatsApp again.
-app.post('/api/admin/payments/:orderId/send-invoice', adminAuth, async (req, res) => {
+app.post('/api/admin/payments/:orderId/send-invoice', adminAuth, switchGuard('receipt'), async (req, res) => {
   try {
     const p = await Payment.findOne({ orderId: req.params.orderId });
     if (!p || !['paid', 'refunded'].includes(p.status)) return res.status(400).json({ message: 'Only completed payments have an invoice.' });
@@ -6640,6 +6672,22 @@ app.get('/api/admin/whatsapp-templates', adminAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
+// Admin → Messages: every kind of WhatsApp message with its on/off switch.
+app.get('/api/admin/message-switches', adminAuth, async (req, res) => {
+  try { res.json({ groups: await msgSwitch.list() }); }
+  catch (err) { res.status(500).json({ message: err.message }); }
+});
+app.post('/api/admin/message-switches', adminAuth, async (req, res) => {
+  try {
+    const { id, on, confirmed } = req.body || {};
+    if (typeof on !== 'boolean') return res.status(400).json({ message: 'Choose on or off.' });
+    const by = req.admin?.username || 'admin';
+    const item = await msgSwitch.setSwitch(String(id || ''), on, by, confirmed === true);
+    console.log(`${on ? '🔔' : '🔕'} "${item.label}" switched ${on ? 'ON' : 'OFF'} by ${by}`);
+    res.json({ message: `${item.label}: ${on ? 'on' : 'off'}`, groups: await msgSwitch.list() });
+  } catch (err) { res.status(err.status || 500).json({ message: err.message, needsConfirm: !!err.needsConfirm }); }
+});
+
 // Journey report for one patient (admin double-check before a renewal reminder).
 async function twinsForPhone(phone) {
   return Patient.find({ phone: { $in: phoneVariants(phone) } }).select('name phone city createdAt subscription medicines renewalReminders lastSubNoticeKey').lean();
@@ -6662,7 +6710,7 @@ app.get('/api/admin/patients/:phone/journey', adminAuth, async (req, res) => {
 // Admin "Send renewal reminder" — WhatsApp with the patient's journey. Max once per 12 hours per
 // patient so a double-click can't spam them.
 let deliveryRecheckTimer = null;
-app.post('/api/admin/patients/:phone/renewal-reminder', adminAuth, async (req, res) => {
+app.post('/api/admin/patients/:phone/renewal-reminder', adminAuth, switchGuard('renewal'), async (req, res) => {
   try {
     const twins = await twinsForPhone(req.params.phone);
     if (!twins.length) return res.status(404).json({ message: 'Patient not found' });
@@ -6909,6 +6957,7 @@ let broadcastRunning = false, broadcastDone = null;
 async function broadcastTrialExpired(now = new Date()) {
   const tag = (process.env.TRIAL_EXPIRED_BROADCAST || '').trim();
   if (!tag || broadcastRunning || broadcastDone === tag || now.getHours() < 10 || now.getHours() >= 20) return;
+  if (!(await msgSwitch.isOn('renewal')) || broadcastRunning) return;
   broadcastRunning = true;
   try {
     const patients = await Patient.find().select('name phone createdAt subscription lastSubNoticeKey medicines broadcastKeys');
@@ -6949,6 +6998,7 @@ async function broadcastTrialExpired(now = new Date()) {
 async function processSubscriptionNotices(now = new Date()) {
   const today = localDateStr(now);
   if (lastSubNoticeRun === today || now.getHours() < 10 || now.getHours() >= 20) return;
+  if (!(await msgSwitch.isOn('renewal')) || lastSubNoticeRun === today) return;
   lastSubNoticeRun = today;
   try {
     const patients = await Patient.find().select('name phone createdAt subscription lastSubNoticeKey medicines');
@@ -7059,9 +7109,9 @@ app.post('/api/tickets', ticketLimiter, async (req, res) => {
     });
     console.log(`🎫 Ticket ${t.ticketNo} (${TICKET_ROLES[role]}, ${TICKET_CATEGORIES[category]}) from ${phone}`);
     const first = name.split(' ')[0];
-    sendWhatsAppFree(phone, `🎫 *Biomexa support — ticket ${t.ticketNo}*\n\nHi ${first}, we've received your report: "${t.subject}".\n\nOur team will look into it and reply here on WhatsApp. You can check the status any time at ${SITE_URL}/support.html with your ticket number.\n\n- Biomexa Team`).catch(() => {});
+    sendAs('support', phone, `🎫 *Biomexa support — ticket ${t.ticketNo}*\n\nHi ${first}, we've received your report: "${t.subject}".\n\nOur team will look into it and reply here on WhatsApp. You can check the status any time at ${SITE_URL}/support.html with your ticket number.\n\n- Biomexa Team`).catch(() => {});
     if (process.env.SUPPORT_ALERT_PHONE) {
-      sendWhatsAppFree(process.env.SUPPORT_ALERT_PHONE, `🎫 New ticket ${t.ticketNo}\n${TICKET_ROLES[role]}: ${name} (${phone})\n${TICKET_CATEGORIES[category]} — ${t.subject}\n\n${message.slice(0, 500)}`).catch(() => {});
+      sendAs('admin_notice', process.env.SUPPORT_ALERT_PHONE, `🎫 New ticket ${t.ticketNo}\n${TICKET_ROLES[role]}: ${name} (${phone})\n${TICKET_CATEGORIES[category]} — ${t.subject}\n\n${message.slice(0, 500)}`).catch(() => {});
     }
     res.json({ ticketNo: t.ticketNo, message: `Ticket ${t.ticketNo} raised. We'll reply on WhatsApp.` });
   } catch (err) {
@@ -7113,7 +7163,7 @@ app.post('/api/admin/tickets/:id', adminAuth, async (req, res) => {
     if (text) lines.push('', text);
     if (statusChanged) lines.push('', status === 'resolved' ? '✅ We have marked this ticket as *resolved*. If the problem is still there, just reply here.' : `Status: *${TICKET_STATUS[status]}*`);
     lines.push('', '- Biomexa Team');
-    const wa = await sendWhatsAppFree(t.phone, lines.join('\n'));
+    const wa = await sendAs('support', t.phone, lines.join('\n'));
     console.log(`🎫 Ticket ${t.ticketNo} → ${status}${text ? ' (replied)' : ''} by ${req.admin?.username || 'admin'}`);
     res.json({ message: `Ticket ${t.ticketNo} updated.`, whatsappSent: !!wa?.success, ticket: t });
   } catch (err) {
@@ -7251,7 +7301,7 @@ app.get('/api/admin/reminder-center', adminAuth, async (req, res) => {
 
 // One button: WhatsApp every patient in the chosen group an invite to add a reminder for another
 // medicine or dose. Each person gets it at most once a day, however many times it's pressed.
-app.post('/api/admin/reminder-center/invite', adminAuth, async (req, res) => {
+app.post('/api/admin/reminder-center/invite', adminAuth, switchGuard('reminder_invite'), async (req, res) => {
   try {
     const audience = ['all', 'active', 'completed', 'none'].includes(req.body?.audience) ? req.body.audience : 'all';
     const now = new Date();
@@ -7277,7 +7327,7 @@ app.post('/api/admin/reminder-center/invite', adminAuth, async (req, res) => {
         : status === 'completed'
           ? `💊 Hi ${first}! Your Biomexa reminders have finished.\n\nStarted a new medicine, or still taking one? Set up a free WhatsApp reminder in 30 seconds:\n${link}\n\nUse this same WhatsApp number.\n\n- Biomexa Team`
           : `💊 Hi ${first}! You haven't set up any medicine reminders yet.\n\nAdd your medicine and time, and Biomexa will remind you on WhatsApp every day, free:\n${link}\n\nUse this same WhatsApp number.\n\n- Biomexa Team`;
-      const r = await sendWhatsAppFree(target.phone, msg);
+      const r = await sendAs('reminder_invite', target.phone, msg);
       if (r && r.success) {
         results.sent++;
         await Patient.updateMany({ _id: { $in: twins.map(x => x._id) } }, { lastReminderInviteAt: now });
@@ -7360,6 +7410,7 @@ function portalLoginMessage(name, lang, segment) {
 let MSG91_SIGNUP_TEMPLATE_NAME = process.env.MSG91_SIGNUP_TEMPLATE_NAME || null;
 const MSG91_SIGNUP_TEMPLATE_NAMESPACE = process.env.MSG91_SIGNUP_TEMPLATE_NAMESPACE || MSG91_TEMPLATE_NAMESPACE;
 async function sendSignupTemplate(phone, firstName, link) {
+  const off = await msgSwitch.gate('signup'); if (off) return off;
   if (!MSG91_CONFIGURED || !MSG91_SIGNUP_TEMPLATE_NAME) return { success: false, provider: 'not_configured' };
   try {
     const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
@@ -7405,7 +7456,7 @@ async function sendLeadSampleReport(lead, phone) {
 }
 
 // body: { audience: 'started' | 'campaign', phone?: one person only }
-app.post('/api/admin/reminder-center/campaign-invite', adminAuth, async (req, res) => {
+app.post('/api/admin/reminder-center/campaign-invite', adminAuth, switchGuard('signup'), async (req, res) => {
   try {
     const audience = req.body?.audience === 'campaign' ? 'campaign' : 'started';
     const only = req.body?.phone ? last10(req.body.phone) : null;
@@ -7423,7 +7474,7 @@ app.post('/api/admin/reminder-center/campaign-invite', adminAuth, async (req, re
         const phone = '+91' + key;
         let r;
         if (await whatsappWindowOpen(phone)) {
-          r = await sendWhatsAppFree(phone, signupNudgeMessage(lead, phone));
+          r = await sendAs('signup', phone, signupNudgeMessage(lead, phone));
           if (r && r.success) await sendLeadSampleReport(lead, phone);
         } else if (MSG91_SIGNUP_TEMPLATE_NAME) {
           // Window closed — the approved template (sample report attached) still reaches them.
@@ -7447,7 +7498,7 @@ app.post('/api/admin/reminder-center/campaign-invite', adminAuth, async (req, re
         if (twins.some(p => p.lastPortalInviteAt && p.lastPortalInviteAt > dayAgo)) { results.skippedRecent++; continue; }
         const target = twins.find(p => !/\s/.test(p.phone)) || twins[0];
         if (!(await whatsappWindowOpen(target.phone))) { results.skippedWindow++; continue; }
-        const r = await sendWhatsAppFree(target.phone, portalLoginMessage(target.name, lead.language, lead.segment));
+        const r = await sendAs('signup', target.phone, portalLoginMessage(target.name, lead.language, lead.segment));
         if (r && r.success) { results.sent++; await Patient.updateMany({ _id: { $in: twins.map(p => p._id) } }, { lastPortalInviteAt: now }); }
         else results.failed.push({ name: target.name, phone: target.phone });
         await new Promise(r2 => setTimeout(r2, 250));
@@ -7605,6 +7656,7 @@ function istHour(d = new Date()) {
 }
 
 async function sendLeadTemplate(phone, segment) {
+  const off = await msgSwitch.gate('lead'); if (off) return off;
   const tpl = leadTemplateFor(segment);
   try {
     const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
@@ -7650,6 +7702,13 @@ async function runLeadCampaign(items) {
   for (const item of items) {
     if (leadJob.cancelRequested) { leadJob.cancelled = true; console.log(`⏹ Campaign stopped by admin after ${leadJob.sent} sent`); break; }
     let r = { ok: false, error: 'skipped' };
+    const kind = item.kind === 'invite' ? 'lead' : 'ad';
+    if (!(await msgSwitch.isOn(kind))) { // contact stays in the queue, untouched
+      const why = `"${msgSwitch.label(kind)}" is switched off in Admin → Messages`;
+      if (!leadJob.errors.includes(why)) leadJob.errors.push(why);
+      leadJob.failed++;
+      continue;
+    }
     if (item.kind === 'invite') {
       // Re-check: they may have replied STOP or signed up since the list was analysed.
       // Claim it first so two sends (or two servers) can never message the same person twice.
@@ -8280,6 +8339,11 @@ const LABEL_STATUSES = ['new', 'sending', 'sent', 'failed', 'replied', 'joined',
 // (the default), the server checks every 10 minutes during sending hours and invites the oldest
 // waiting contacts, up to the daily limit — so list after list goes out on its own, day by day.
 const AppSetting = mongoose.model('AppSetting', new mongoose.Schema({ key: { type: String, unique: true }, value: mongoose.Schema.Types.Mixed }, { timestamps: true }));
+// Saved one field per message, so two changes at the same moment can't undo each other.
+msgSwitch.init({
+  load: async () => (await AppSetting.findOne({ key: 'messageSwitches' }).lean())?.value || {},
+  save: (id, entry) => AppSetting.updateOne({ key: 'messageSwitches' }, { $set: { [`value.${id}`]: entry } }, { upsert: true })
+});
 let autoQueueCache = null;
 async function getAutoQueue() {
   if (autoQueueCache === null) {
@@ -8374,6 +8438,7 @@ async function nextQueueBatch(room, retryFailed = false) {
 async function processLeadQueue(by) {
   if (leadJob.running) return { started: false, reason: 'A campaign is already sending.' };
   if (!(MSG91_CONFIGURED && MSG91_LEAD_TEMPLATE_NAME)) return { started: false, reason: 'Invite template not set up.' };
+  if (!(await msgSwitch.isOn('lead'))) return { started: false, reason: 'Campaign invitations are switched off in Admin → Messages.' };
   const hour = istHour();
   if (hour < LEAD_SEND_START_HOUR || hour >= LEAD_SEND_END_HOUR) return { started: false, reason: 'Outside sending hours.' };
   // A send interrupted by a restart: don't risk a duplicate — mark it failed (retry from the page).
@@ -8910,7 +8975,7 @@ app.post('/api/admin/patients/:phone/reminders', adminAuth, async (req, res) => 
       todayTimes.push(t);
     }
     const when = tomorrowTimes.length && !todayTimes.length ? ' starting tomorrow' : '';
-    const wa = await sendWhatsAppFree(patient.phone,
+    const wa = await sendAs('medicine_added', patient.phone,
       `💊 *New reminder added*\n\nHi ${String(patient.name || '').split(' ')[0] || 'there'}, Biomexa has set a reminder for *${name}*${dosage ? ` (${dosage})` : ''} at ${times.join(' & ')} daily${when}.${days ? `\n📅 For ${days} day${days > 1 ? 's' : ''}.` : ''}\n\nYou'll get a WhatsApp message at each time — tap *Taken* once you've had it.\n\n- Biomexa Team`);
     console.log(`🗓️ Reminder set by admin: ${patient.phone} — ${name} at ${times.join(', ')}${logDuration(days)}`);
     res.json({ message: `Reminder added for ${patient.name}: ${name} at ${times.join(', ')}${when}.`, whatsappSent: !!wa?.success });
@@ -8951,7 +9016,7 @@ app.delete('/api/admin/patients/:phone', adminAuth, async (req, res) => {
 // so "who counts as high-risk" is always consistent between what the admin sees and who gets
 // messaged). Distinct from the automatic per-reading RiskAlert system (which fires on a single
 // dangerous vitals reading) — this is a deliberate, admin-initiated check-in broadcast.
-app.post('/api/admin/send-risk-alerts', adminAuth, async (req, res) => {
+app.post('/api/admin/send-risk-alerts', adminAuth, switchGuard('risk'), async (req, res) => {
   try {
     const patients = await Patient.find();
     const results = { sent: [], failed: [], skipped_low_risk: 0 };
@@ -9074,12 +9139,31 @@ async function notifyAdmin(subject, text) {
 
 // Completely separate feature area (own collections, own /api/ivf routes, own pages ivf.html and
 // ivf-doctor.html). It only borrows the existing logins and WhatsApp senders, passed in here.
+// Everything these send — template, fallback text and PDF — belongs to one message switch.
+sendRiskAlertMessage = msgSwitch.wrap('risk', sendRiskAlertMessage);
+sendDoctorAlertMessage = msgSwitch.wrap('doctor_alert', sendDoctorAlertMessage);
+sendWelcomeMessage = msgSwitch.wrap('welcome', sendWelcomeMessage);
+sendTreatmentReportMessage = msgSwitch.wrap('treatment_report', sendTreatmentReportMessage);
+sendReportAnalysisMessage = msgSwitch.wrap('report_analysis', sendReportAnalysisMessage);
+sendPasswordResetOTPMessage = msgSwitch.wrap('otp', sendPasswordResetOTPMessage);
+handleWhatsAppResetRequest = msgSwitch.wrap('otp', handleWhatsAppResetRequest);
+sendLoginMessage = msgSwitch.wrap('login', sendLoginMessage);
+notifyOrderCustomer = msgSwitch.wrap('order', notifyOrderCustomer);
+sendCourseMessage = msgSwitch.wrap('refill', sendCourseMessage);
+sendCourseJourneyReport = msgSwitch.wrap('course_report', sendCourseJourneyReport);
+replyWithCourseReport = msgSwitch.wrap('replies', replyWithCourseReport);
+sendPaymentReceipt = msgSwitch.wrap('receipt', sendPaymentReceipt);
+sendSubscriptionNotice = msgSwitch.wrap('renewal', sendSubscriptionNotice);
+sendLeadSampleReport = msgSwitch.wrap('signup', sendLeadSampleReport);
+handleLeadReply = msgSwitch.wrap('lead_replies', handleLeadReply);
+notifyAdmin = msgSwitch.wrap('admin_notice', notifyAdmin);
+
 ivfCare.mount(app, {
   auth, doctorAuth, Patient, Doctor, ConversationState,
   phoneVariants, localDateStr, SITE_URL, BRAND_URL, publicFileUrl, reportSig, sendMsg91Document,
   WA_NUMBER: String(process.env.BIOMEXA_WA_NUMBER || MSG91_INTEGRATED_NUMBER || '919625339181').replace(/\D/g, ''),
   sendWhatsAppFree, sendDoseReminderTemplate, sendRiskAlertTemplate, sendDoctorAlertMessage,
-  sendIvfUpdateTemplate, sendReportAnalysisTemplate, whatsappWindowOpen,
+  sendIvfUpdateTemplate, sendReportAnalysisTemplate, whatsappWindowOpen, msgSwitch,
   analyzeDocument, extractReportResults, ALLOWED_DOCUMENT_TYPES, MAX_FILES_PER_UPLOAD, MAX_DOCUMENT_BASE64_LENGTH,
   adminAuth, bcrypt, normalizePhone, findAccountByPhone, signupLimiter, notifyAdmin,
   disableScheduler: process.env.IVF_SCHEDULER_DISABLED === 'true'
