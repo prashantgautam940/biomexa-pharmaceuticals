@@ -43,3 +43,6 @@
 @media (max-width: 400px) {
   .stats .stat .num { font-size: 1.4rem !important; }
 }
+
+/* No sideways scrolling or side gaps on phones */
+@media (max-width: 900px) { html, body { max-width: 100%; overflow-x: clip; } }

@@ -175,3 +175,5 @@
   .ivd-wins b { font-size: .92rem; }
   .ivd-wins span { font-size: .8rem; }
 }
+.ivd-login .sub a { white-space: nowrap; }
+.ivd-login .sub { line-height: 1.6; }

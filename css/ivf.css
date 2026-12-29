@@ -213,6 +213,10 @@ tr.clickable:hover td { background: #faf8fc; }
   .ivf-brand .tag { white-space: nowrap; font-size: 11px; }
   .ivf-nav-links { gap: 10px; }
   .ivf-nav-links a:not(:first-child), .ivf-nav-links #whoami { display: none; }
+  /* keep the main sign-in button reachable; drop the plain text links instead */
+  .ivf-nav-links a.btn-primary:not(.hidden), .ivf-nav-links a.btn-rose:not(.hidden) { display: inline-flex; }
+  .ivf-nav-links:has(a.btn-primary:not(.hidden), a.btn-rose:not(.hidden)) a:first-child:not(.btn-primary):not(.btn-rose) { display: none; }
+  .ivf-nav-links .btn-sm { padding: 6px 10px; font-size: 13px; }
   .tab { padding: 10px 10px; }
 }
 .ivf-brand .tag { white-space: nowrap; }

@@ -668,7 +668,7 @@ function renderDetail() {
   syncPlan();
   $('ancCard').classList.toggle('hidden', ep.program !== 'antenatal');
   $('ancList').innerHTML = GYN.ancHtml(cur.anc, { editable: true });
-  $('dAlerts').innerHTML = cur.alerts.length ? cur.alerts.map(a => `<div class="item ${a.acknowledged ? '' : a.severity === 'critical' ? 'critical' : 'flagged'}"><div class="spread"><div>${IVF.sevBadge(a.severity)} <span class="small">${IVF.esc(a.reasons.join('; '))}</span><div class="small muted">${IVF.fmtDateTime(a.createdAt)}${a.acknowledged ? ' · seen' : ''}</div></div>${a.acknowledged ? '' : `<button class="btn btn-ghost btn-sm" data-ack="${a._id}">Seen</button>`}</div></div>`).join('') : '<div class="empty small">No alerts.</div>';
+  $('dAlerts').innerHTML = cur.alerts.length ? cur.alerts.map(a => `<div class="item ${a.acknowledged ? '' : a.severity === 'critical' ? 'critical' : 'flagged'}"><div class="spread"><div><div class="gy-alert-row">${IVF.sevBadge(a.severity)} <span class="small">${IVF.esc(a.reasons.join('; '))}</span></div><div class="small muted">${IVF.fmtDateTime(a.createdAt)}${a.acknowledged ? ' · seen' : ''}</div></div>${a.acknowledged ? '' : `<button class="btn btn-ghost btn-sm" data-ack="${a._id}">Seen</button>`}</div></div>`).join('') : '<div class="empty small">No alerts.</div>';
   renderLogs(); renderMeds(); renderReports(); renderConsults();
 }
 function fillStages() { $('plStage').innerHTML = GYN.meta.programs[$('plProg').value].stages.map(s => `<option value="${s.key}">${IVF.esc(s.label)}</option>`).join(''); }

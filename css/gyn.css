@@ -213,3 +213,21 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(184,58,11
 .gy-kit-link { display: block; word-break: break-all; font-size: 13px; margin-top: 4px; }
 .gy-check { list-style: none; display: grid; gap: 10px; }
 @media (max-width: 860px) { .gy-reel { grid-template-columns: 1fr; } .gy-reel-phone { max-width: 280px; margin: 0 auto; } .gy-ideas.two { grid-template-columns: 1fr; } .gy-kit { grid-template-columns: 1fr; } .gy-qr { margin: 0 auto; } }
+
+/* No side gaps on phones: nothing may push the page wider than the screen */
+html, body { max-width: 100%; overflow-x: clip; }
+.gy-stage > *, .gy-reel > *, .gy-kit > *, .gy-hero > *, .grid > * { min-width: 0; }
+.gy-mini-link, .gy-kit-link, .gy-invite code { min-width: 0; max-width: 100%; }
+@media (max-width: 960px) { .gy-stage { grid-template-columns: minmax(0, 1fr); } }
+.ivd-login .sub a { white-space: nowrap; }
+.ivd-login .sub { line-height: 1.6; }
+/* alert rows: badge and text side by side without colliding */
+.gy-alert-row { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.gy-alert-row .badge { flex: none; }
+.gy-alert-row .small { flex: 1 1 200px; min-width: 0; }
+
+@media (max-width: 860px) {
+  .gy-auth .ivd-join { grid-template-columns: minmax(0, 1fr) !important; gap: 1.5rem; margin-left: 0; margin-right: 0; max-width: 100%; }
+  .gy-auth .ivd-join > * , .ivd-login-wrap { min-width: 0; }
+  .gy-auth .ivd-login { padding: 1.2rem !important; }
+}
