@@ -1518,15 +1518,35 @@ function sampleReportCaption(hi) {
 // Biomexa number; outside that window MSG91 still answers "sent" but Meta drops it (131047).
 // Every inbound message is recorded here so senders know which kind of message will arrive.
 const WaInbound = mongoose.model('WaInbound', new mongoose.Schema({
-  digits: { type: String, unique: true }, lastInboundAt: Date
+  digits: { type: String, unique: true }, lastInboundAt: Date,
+  // "Caller is not thread owner" (131070): another app (e.g. Meta's Business AI in WhatsApp Manager,
+  // or a second connected app) holds this chat, so free text from us is refused. Until this time,
+  // messages to the number go as approved templates instead of free text.
+  threadBlockedUntil: Date
 }), 'wa_inbound');
 const waDigits = p => String(p || '').replace(/\D/g, '').slice(-10);
 function noteWhatsAppInbound(phone) {
+  // They wrote to us, so the number is on WhatsApp: offers may reach it again.
+  Patient.updateMany({ phone: { $in: phoneVariants(phone) }, waUndeliverableAt: { $ne: null } }, { waUndeliverableAt: null }).catch(() => {});
   return WaInbound.updateOne({ digits: waDigits(phone) }, { lastInboundAt: new Date() }, { upsert: true }).catch(() => {});
 }
 async function whatsappWindowOpen(phone) {
   const r = await WaInbound.findOne({ digits: waDigits(phone) }).lean().catch(() => null);
+  if (r && r.threadBlockedUntil && new Date(r.threadBlockedUntil) > new Date()) return false;
   return !!(r && r.lastInboundAt && Date.now() - new Date(r.lastInboundAt).getTime() < 23.5 * 3600e3);
+}
+// What WhatsApp's delivery results tell us about each number (from MSG91 logs or the report webhook).
+const THREAD_OWNER_RX = /131070|thread owner|another app is controlling/i;
+async function noteDeliveryOutcome(digits, status, reason) {
+  if (!digits || digits.length < 10) return;
+  const phones = phoneVariants('+91' + digits.slice(-10));
+  if (status === 'failed' && UNDELIVERABLE_RX.test(reason || '')) {
+    await Patient.updateMany({ phone: { $in: phones }, waUndeliverableAt: null }, { waUndeliverableAt: new Date() }).catch(() => {});
+  } else if (status === 'failed' && THREAD_OWNER_RX.test(reason || '')) {
+    await WaInbound.updateOne({ digits: digits.slice(-10) }, { threadBlockedUntil: new Date(Date.now() + 24 * 3600e3) }, { upsert: true }).catch(() => {});
+  } else if (status === 'delivered' || status === 'read') {
+    await Patient.updateMany({ phone: { $in: phones }, waUndeliverableAt: { $ne: null } }, { waUndeliverableAt: null }).catch(() => {});
+  }
 }
 
 // Setup: create + get Meta approval for a UTILITY template in MSG91 named e.g. ivf_care_update:
@@ -1834,6 +1854,10 @@ const patientSchema = new mongoose.Schema({
   // Every renewal / trial-ended WhatsApp (automatic or sent by an admin from the journey report).
   renewalReminders: [{ at: { type: Date, default: Date.now }, by: String, kind: String, ok: Boolean, to: String }],
   adOptOut: { type: Boolean, default: false },
+  // Set when WhatsApp reports this number can't receive messages (131026: not on WhatsApp, old app,
+  // terms not accepted…). Offers and campaigns skip it; it clears when they message us or a message
+  // is delivered again.
+  waUndeliverableAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now }
 });
 
@@ -4313,6 +4337,7 @@ async function processProductAds(now = new Date()) {
     // Every patient — including those whose medicines are all stopped — except anyone who replied STOP.
     const due = await Patient.find({
       adOptOut: { $ne: true },
+      waUndeliverableAt: null, // WhatsApp said this number can't receive messages (131026)
       createdAt: { $lte: new Date(now.getTime() - AD_NEW_PATIENT_WAIT_DAYS * 86400000) },
       $or: [{ lastAdSentAt: null }, { lastAdSentAt: { $exists: false } }, { lastAdSentAt: { $lte: cutoff } }]
     }).select('name phone').limit(AD_MAX_PER_RUN);
@@ -4626,6 +4651,10 @@ async function syncDeliveryFromMsg91(why) {
       applied = changed.size;
     }
     msg91LogRows = keepRows.slice(-20000);
+    // Newest outcome per number decides (rows are oldest first).
+    const lastByNumber = new Map();
+    for (const k of keepRows) if (k.status !== 'unknown' && k.status !== 'sent') lastByNumber.set(k.digits, k);
+    for (const k of lastByNumber.values()) await noteDeliveryOutcome(k.digits, k.status, k.reason);
     await classifyUndelivered().catch(e => console.log('⚠️ undelivered sort error:', e.message));
     msg91Report = {
       at: new Date(), from: ymdIST(from), to: ymdIST(to), total, byStatus, applied, cost, payStates,
@@ -4662,6 +4691,7 @@ app.post('/api/webhooks/msg91-whatsapp-report', async (req, res) => {
       const r = normaliseReport(raw || {});
       if (!r.digits || r.digits.length < 10 || !r.status) { console.log('⚠️ Unrecognised delivery report:', JSON.stringify(raw).substring(0, 300)); continue; }
       await WaReport.create(r).catch(() => {});
+      await noteDeliveryOutcome(r.digits, r.status, r.reason);
       if (r.status === 'failed') console.log(`❌ WhatsApp not delivered to …${r.digits.slice(-4)}${r.template ? ` (${r.template})` : ''}: ${r.reason || 'no reason given'}`);
       if (await applyDeliveryToLead(r) && r.status === 'failed') await classifyUndelivered().catch(() => {});
     }
@@ -7803,7 +7833,7 @@ async function runLeadCampaign(items) {
       const cutoff = new Date(Date.now() - item.gapDays * 86400000);
       // Claim first (same rule as the 11 AM job) so nobody gets two offers.
       const before = await Patient.findOneAndUpdate(
-        { _id: item.patientId, adOptOut: { $ne: true }, $or: [{ lastAdSentAt: null }, { lastAdSentAt: { $exists: false } }, { lastAdSentAt: { $lte: cutoff } }] },
+        { _id: item.patientId, adOptOut: { $ne: true }, waUndeliverableAt: null, $or: [{ lastAdSentAt: null }, { lastAdSentAt: { $exists: false } }, { lastAdSentAt: { $lte: cutoff } }] },
         { lastAdSentAt: new Date() }
       );
       if (!before) continue;
@@ -8268,7 +8298,7 @@ async function pausePoorLists() {
 async function analyzeContacts(contacts, gapDays) {
   const cutoff = new Date(Date.now() - gapDays * 86400000);
   const fmt = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-  const patients = await Patient.find().select('name phone adOptOut lastAdSentAt').lean();
+  const patients = await Patient.find().select('name phone adOptOut lastAdSentAt waUndeliverableAt').lean();
   const byKey = new Map();
   for (const p of patients) { const k = last10(p.phone); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(p); }
   const phones = contacts.map(c => leadPhone(c.rawNumber)).filter(Boolean);
@@ -8294,6 +8324,7 @@ async function analyzeContacts(contacts, gapDays) {
       const pname = main.name || c.name;
       const last = twins.map(p => p.lastAdSentAt).filter(Boolean).sort((a, b) => b - a)[0];
       if (twins.some(p => p.adOptOut)) out.push({ ...base, group: 'skipped', name: pname, phone: main.phone, reason: 'Patient replied STOP to offers' });
+      else if (twins.some(p => p.waUndeliverableAt)) out.push({ ...base, group: 'skipped', name: pname, phone: main.phone, reason: 'WhatsApp could not deliver to this number before' });
       else if (last && last > cutoff) out.push({ ...base, group: 'skipped', name: pname, phone: main.phone, reason: `Patient — already got an offer on ${fmt(last)}` });
       else out.push({ ...base, group: 'offer', name: pname, phone: main.phone, patientId: main._id, reason: 'Registered patient → Biomexa Care offer (based on their plan)', template: MSG91_AD_TEMPLATE_NAME });
       continue;

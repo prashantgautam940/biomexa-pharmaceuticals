@@ -347,7 +347,7 @@ async function audienceFor(clinic, audience = {}) {
   const eps = await GynPatient.find(q).select('patientPhone patientName program status').lean();
   const seen = new Set(); const out = [];
   for (const e of eps) { const k = String(e.patientPhone).replace(/\D/g, '').slice(-10); if (!seen.has(k)) { seen.add(k); out.push(e); } }
-  const optedOut = new Set((await D.Patient.find({ phone: { $in: out.flatMap(e => D.phoneVariants(e.patientPhone)) }, adOptOut: true }).select('phone').lean()).map(p => String(p.phone).replace(/\D/g, '').slice(-10)));
+  const optedOut = new Set((await D.Patient.find({ phone: { $in: out.flatMap(e => D.phoneVariants(e.patientPhone)) }, $or: [{ adOptOut: true }, { waUndeliverableAt: { $ne: null } }] }).select('phone').lean()).map(p => String(p.phone).replace(/\D/g, '').slice(-10)));
   return { list: out.filter(e => !optedOut.has(String(e.patientPhone).replace(/\D/g, '').slice(-10))), optedOut: optedOut.size };
 }
 function promoText(campaign, name) {
