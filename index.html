@@ -48,6 +48,34 @@
         white-space: nowrap;
     }
     .nav-dropdown-link:hover { background: rgba(28,154,85,0.15); color: #13804a; }
+    /* Header: one tidy line. Secondary links live in "Explore"; menus near the right edge open leftwards. */
+    .navbar { gap: 1rem; }
+    .navbar .nav-links { flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+    .nav-dropdown-end .nav-dropdown-menu { left: auto; right: 0; }
+    .nav-dropdown-menu { min-width: 220px; margin-top: 10px; }
+    .nav-dropdown::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12px; } /* hover bridge */
+    .nav-dropdown-head { padding: .55rem .75rem .2rem; font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a97ad; }
+    .nav-dropdown-sep { height: 1px; background: #e2e8f2; margin: .35rem .5rem; }
+    .nav-caret { font-size: .7em; opacity: .75; }
+    .nav-dropdown-menu .nav-dropdown-link { padding: .5rem .75rem !important; margin: 0 !important; }
+    /* hero: keep the "scroll" hint clear of the sources line */
+    .hero .hero-stats-source { margin-bottom: 3.5rem; }
+    @media (max-height: 820px) { .hero .scroll-indicator { display: none !important; } }
+    /* portals: 4 across on wide screens so the 8 cards fill two even rows */
+    @media (min-width: 1200px) { .portal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; max-width: 1240px !important; } .portal-grid > a { padding: 2rem 1.4rem !important; } }
+    .portal-gyn { border-color: #bde3dc !important; }
+    .portal-gyn:hover { border-color: #0f766e !important; }
+    .portal-gyn h3 { color: #0b5d57 !important; }
+    .portal-gyn .portal-btn { background: linear-gradient(135deg, #16336b, #0f766e) !important; }
+    .portal-grid .portal-btn, .portal-grid > a > span:last-child { white-space: nowrap; }
+    .cta-contact { display: flex !important; flex-wrap: wrap; justify-content: center; gap: .6rem 1.6rem; }
+    .nav-link .nav-new { display: inline-block; line-height: 1.5; }
+    .mobile-menu { justify-content: flex-start !important; gap: .35rem !important; overflow-y: auto; padding: 5.5rem 1.5rem 2rem !important; }
+    .mobile-menu a { font-size: 1.05rem; padding: .55rem 0; }
+    @media (max-width: 1100px) {
+        .navbar .nav-links, .navbar .nav-cta { display: none !important; }
+        .navbar .mobile-menu-btn { display: flex !important; }
+    }
 
     /* Biomexa IVF Care promo */
     .nav-ivf { color: #b83a6e !important; font-weight: 600; }
@@ -120,30 +148,39 @@
         <ul class="nav-links" id="navLinks">
             <li><a href="ivf.html" class="nav-link nav-ivf">IVF Care <span class="nav-new">New</span></a></li>
             <li><a href="gynae.html" class="nav-link nav-gyn">Gynae Care <span class="nav-new gyn">New</span></a></li>
-            <li><a href="#challenge" class="nav-link">The Challenge</a></li>
-            <li><a href="#journey" class="nav-link">Patient Journey</a></li>
             <li><a href="#products" class="nav-link">Products</a></li>
-            <li><a href="#solution" class="nav-link">Solution</a></li>
             <li><a href="#ai-pharmacist" class="nav-link">AI Pharmacist</a></li>
             <li><a href="#connect-doctor" class="nav-link">Doctors</a></li>
             <li><a href="#care" class="nav-link nav-care">Biomexa Care</a></li>
-            <li><a href="#ecosystem" class="nav-link">Ecosystem</a></li>
-            <li><a href="#dashboard" class="nav-link">Dashboard</a></li>
             <li class="nav-dropdown">
-                <a href="#portals" class="nav-link nav-dropdown-toggle">Portals ▾</a>
+                <a href="#challenge" class="nav-link nav-dropdown-toggle" aria-haspopup="true">Explore <span class="nav-caret" aria-hidden="true">▾</span></a>
                 <ul class="nav-dropdown-menu">
+                    <li><a href="#challenge" class="nav-dropdown-link">The Challenge</a></li>
+                    <li><a href="#journey" class="nav-dropdown-link">Patient Journey</a></li>
+                    <li><a href="#solution" class="nav-dropdown-link">Solution</a></li>
+                    <li><a href="#ecosystem" class="nav-dropdown-link">Ecosystem</a></li>
+                    <li><a href="#dashboard" class="nav-dropdown-link">Dashboard</a></li>
+                    <li><a href="#news" class="nav-dropdown-link">News &amp; Achievements</a></li>
+                    <li><a href="#contact" class="nav-dropdown-link">Contact</a></li>
+                </ul>
+            </li>
+            <li class="nav-dropdown nav-dropdown-end">
+                <a href="#portals" class="nav-link nav-dropdown-toggle" aria-haspopup="true">Portals <span class="nav-caret" aria-hidden="true">▾</span></a>
+                <ul class="nav-dropdown-menu">
+                    <li class="nav-dropdown-head">Biomexa</li>
+                    <li><a href="patient.html" class="nav-dropdown-link">Patient Portal</a></li>
                     <li><a href="doctor.html" class="nav-dropdown-link">Doctor Login</a></li>
                     <li><a href="doctor-signup.html" class="nav-dropdown-link">Doctor Sign Up</a></li>
-                    <li><a href="patient.html" class="nav-dropdown-link">Patient Portal</a></li>
+                    <li class="nav-dropdown-head">IVF Care</li>
                     <li><a href="ivf-auth.html" class="nav-dropdown-link">IVF Patient Login</a></li>
                     <li><a href="ivf-doctor.html" class="nav-dropdown-link">IVF Centre Dashboard</a></li>
-                    <li><a href="gynae-auth.html" class="nav-dropdown-link">Gynae Care Patient Login</a></li>
+                    <li class="nav-dropdown-head">Gynae Care</li>
+                    <li><a href="gynae-auth.html" class="nav-dropdown-link">Gynae Patient Login</a></li>
                     <li><a href="gynae-clinic.html" class="nav-dropdown-link">Gynaecologist Clinic Portal</a></li>
+                    <li class="nav-dropdown-sep"></li>
                     <li><a href="admin.html" class="nav-dropdown-link">Admin</a></li>
                 </ul>
             </li>
-            <li><a href="#news" class="nav-link">News</a></li>
-            <li><a href="#contact" class="nav-link">Contact</a></li>
             <li><a href="login.html" class="nav-link">Login</a></li>
         </ul>
         <a href="signup.html" class="cta-btn nav-cta">Get Started</a>
@@ -169,6 +206,10 @@
         <a href="doctor.html">Doctor Login</a>
         <a href="doctor-signup.html">Doctor Sign Up</a>
         <a href="patient.html">Patient Portal</a>
+        <a href="ivf-auth.html">IVF Patient Login</a>
+        <a href="ivf-doctor.html">IVF Centre Dashboard</a>
+        <a href="gynae-auth.html">Gynae Care Patient Login</a>
+        <a href="gynae-clinic.html">Gynaecologist Clinic Portal</a>
         <a href="admin.html">Admin</a>
         <a href="#news">News &amp; Achievements</a>
         <a href="#contact">Contact</a>
@@ -649,13 +690,25 @@
                 <div class="portal-icon">🌸</div>
                 <h3>IVF Care — Patients <span class="portal-new">New</span></h3>
                 <p>Daily check-ins, trigger-shot reminders, report review and virtual follow-ups with your IVF centre.</p>
-                <span class="portal-btn">IVF Patient Login / Sign up →</span>
+                <span class="portal-btn">Login / Sign up →</span>
             </a>
             <a href="ivf-doctor.html" class="portal-card portal-ivf">
                 <div class="portal-icon">🏥</div>
                 <h3>IVF Centre Dashboard</h3>
                 <p>Monitor IVF patients between visits, act on red-flag alerts and analyse uploaded reports.</p>
                 <span class="portal-btn">IVF Centre Login →</span>
+            </a>
+            <a href="gynae-auth.html" class="portal-card portal-gyn">
+                <div class="portal-icon">🤰</div>
+                <h3>Gynae Care — Patients <span class="portal-new">New</span></h3>
+                <p>Pregnancy, PCOS and gynae care between visits: check-ins, medicine and scan reminders, reports and follow-ups.</p>
+                <span class="portal-btn">Login / Sign up →</span>
+            </a>
+            <a href="gynae-clinic.html" class="portal-card portal-gyn">
+                <div class="portal-icon">👩‍⚕️</div>
+                <h3>Gynaecologist Clinic Portal</h3>
+                <p>Follow your patients between visits, act on warning signs, review reports and send clinic campaigns.</p>
+                <span class="portal-btn">Clinic Login →</span>
             </a>
         </div>
     </section>
@@ -803,9 +856,7 @@
             </div>
             <div class="cta-contact">
                 <a href="mailto:biomexapharmaceuticals@gmail.com">biomexapharmaceuticals@gmail.com</a>
-                <span>|</span>
                 <a href="https://biomexapharmaceuticals.com">biomexapharmaceuticals.com</a>
-                <span>|</span>
                 <a href="https://www.linkedin.com/in/prashant-gautam-520b9a239/" target="_blank" rel="noopener">LinkedIn: Prashant Kumar Gautam</a>
             </div>
         </div>
@@ -832,6 +883,7 @@
                 <a href="#dashboard">Doctor Dashboard</a>
                 <a href="#connect-doctor">Doctor Connect</a>
                 <a href="ivf.html">IVF Care</a>
+                <a href="gynae.html">Gynae Care</a>
             </div>
             <div class="footer-col">
                 <h4>Company</h4>
