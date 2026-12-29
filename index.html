@@ -81,6 +81,15 @@
     .ivf-mock-row span { color: #5b6b86; text-align: right; } .ivf-mock-row span.ok { color: #11663a; font-weight: 600; }
     .ivf-mock-note { margin-top: .9rem; background: #fbeef4; color: #962a57; border-radius: 10px; padding: .7rem .8rem; font-size: .82rem; }
     @media (max-width: 900px) { .ivf-promo-inner { grid-template-columns: 1fr; padding: 2rem 1.4rem; } .ivf-promo-card { transform: none; } .ivf-promo { padding: 3rem 1rem; } }
+    .nav-gyn { color: #0f766e !important; font-weight: 600; }
+    .nav-new.gyn { background: #0f766e; }
+    .gyn-promo { padding: 0 2rem 4.5rem; background: #fff; }
+    .gyn-promo .ivf-promo-inner { background: linear-gradient(135deg, #16336b 0%, #164e63 55%, #0f766e 100%); box-shadow: 0 30px 70px rgba(15,118,110,.22); }
+    .gyn-promo .ivf-btn-primary { color: #0b5d57; }
+    .gyn-promo .ivf-promo-card { transform: rotate(-1.5deg); }
+    .gyn-promo .ivf-mock-steps i.cur { background: #0f766e; }
+    .gyn-promo .ivf-mock-note { background: #e8f6f3; color: #0b5d57; }
+    @media (max-width: 900px) { .gyn-promo { padding: 0 1rem 3rem; } .gyn-promo .ivf-promo-card { transform: none; } }
     /* Doctor dashboard capabilities (replaces the old sample metrics) */
     .dash-capabilities { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.25rem; }
     .dash-cap { background: #fff; border: 1px solid #e2e8f2; border-radius: 16px; padding: 1.5rem; box-shadow: 0 8px 30px rgba(0,0,0,.05); }
@@ -110,6 +119,7 @@
         </a>
         <ul class="nav-links" id="navLinks">
             <li><a href="ivf.html" class="nav-link nav-ivf">IVF Care <span class="nav-new">New</span></a></li>
+            <li><a href="gynae.html" class="nav-link nav-gyn">Gynae Care <span class="nav-new gyn">New</span></a></li>
             <li><a href="#challenge" class="nav-link">The Challenge</a></li>
             <li><a href="#journey" class="nav-link">Patient Journey</a></li>
             <li><a href="#products" class="nav-link">Products</a></li>
@@ -127,6 +137,8 @@
                     <li><a href="patient.html" class="nav-dropdown-link">Patient Portal</a></li>
                     <li><a href="ivf-auth.html" class="nav-dropdown-link">IVF Patient Login</a></li>
                     <li><a href="ivf-doctor.html" class="nav-dropdown-link">IVF Centre Dashboard</a></li>
+                    <li><a href="gynae-auth.html" class="nav-dropdown-link">Gynae Care Patient Login</a></li>
+                    <li><a href="gynae-clinic.html" class="nav-dropdown-link">Gynaecologist Clinic Portal</a></li>
                     <li><a href="admin.html" class="nav-dropdown-link">Admin</a></li>
                 </ul>
             </li>
@@ -143,6 +155,7 @@
     <!-- Mobile Menu -->
     <div class="mobile-menu" id="mobileMenu">
         <a href="ivf.html" style="color:#b83a6e;font-weight:600;">IVF Care · New</a>
+        <a href="gynae.html" style="color:#0f766e;font-weight:600;">Gynae Care · New</a>
         <a href="#challenge">The Challenge</a>
         <a href="#journey">Patient Journey</a>
         <a href="#products">Products</a>
@@ -231,6 +244,35 @@
                 <div class="ivf-mock-row"><b>📄 Hormone blood test</b><span class="ok">Reviewed by doctor</span></div>
                 <div class="ivf-mock-row"><b>🎥 Video follow-up</b><span>Tomorrow, 6:30 PM</span></div>
                 <div class="ivf-mock-note">Your centre is notified instantly if your check-in shows warning signs.</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="ivf-promo gyn-promo" id="gynae-care" aria-labelledby="gynPromoTitle">
+        <div class="ivf-promo-inner fade-in">
+            <div class="ivf-promo-copy">
+                <span class="ivf-promo-badge">✨ New · Biomexa Gynae Care</span>
+                <h2 id="gynPromoTitle">Your gynaecologist, with you between visits</h2>
+                <p>For pregnancy care, PCOS and fertility work-up, and gynae treatment. Gynaecologists follow their patients every day on Biomexa, and patients get every reminder on WhatsApp.</p>
+                <ul class="ivf-promo-list">
+                    <li><span>🤰</span> Pregnancy week by week, with reminders before every scan, test and visit</li>
+                    <li><span>🩺</span> One-minute daily check-ins; high BP, bleeding or fever alerts the doctor at once</li>
+                    <li><span>💊</span> WhatsApp medicine reminders, and reports read by AI then reviewed by the doctor</li>
+                    <li><span>📣</span> Clinics share health camps, tips and check-up recalls with patients who opt in</li>
+                </ul>
+                <div class="ivf-promo-cta">
+                    <a href="gynae-auth.html" class="ivf-btn ivf-btn-primary">Patient Login / Sign up →</a>
+                    <a href="gynae-clinic.html" class="ivf-btn ivf-btn-ghost">For gynaecologists</a>
+                </div>
+            </div>
+            <div class="ivf-promo-card" aria-hidden="true">
+                <div class="ivf-mock-head"><span>Today · 24 weeks 3 days</span><span class="ivf-mock-pill">Check-in done ✓</span></div>
+                <div class="ivf-mock-steps"><i class="done"></i><i class="cur"></i><i></i></div>
+                <div class="ivf-mock-row"><b>🩺 BP 118/76 · baby moving well</b><span class="ok">Normal</span></div>
+                <div class="ivf-mock-row"><b>💊 Iron + calcium</b><span class="ok">Taken 9:04 PM</span></div>
+                <div class="ivf-mock-row"><b>🍬 Sugar test (OGTT)</b><span>Due at 24–28 weeks</span></div>
+                <div class="ivf-mock-row"><b>🎥 Google Meet follow-up</b><span>Sat, 11:30 AM</span></div>
+                <div class="ivf-mock-note">Your gynaecologist is alerted at once if your check-in shows warning signs.</div>
             </div>
         </div>
     </section>

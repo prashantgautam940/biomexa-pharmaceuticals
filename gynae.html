@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gynae Care | Biomexa</title>
+<meta name="description" content="Biomexa Gynae Care — pregnancy, PCOS and gynae care between clinic visits: daily check-ins, medicine and scan reminders on WhatsApp, report review and Google Meet follow-ups with your gynaecologist.">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/ivf.css">
+<link rel="stylesheet" href="css/gyn.css">
+<link rel="stylesheet" href="css/mobile.css">
+<script>/* remove any old service worker left on this domain */if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.update().catch(function(){});x.unregister()})}).catch(function(){});if(window.caches)caches.keys().then(function(k){k.forEach(function(n){caches.delete(n)})}).catch(function(){})}</script>
+</head>
+<body>
+<nav class="ivf-nav">
+  <a class="ivf-brand" href="index.html"><img src="images/logo-full.png" alt="Biomexa Pharmaceuticals"><span class="tag">Gynae Care</span></a>
+  <div class="ivf-nav-links hidden" id="navIn">
+    <a href="index.html">Home</a>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">Logout</button>
+  </div>
+  <div class="ivf-nav-links" id="navOut">
+    <a href="#how">How it works</a>
+    <a href="gynae-clinic.html">For gynaecologists</a>
+    <a class="btn btn-primary btn-sm" href="gynae-auth.html">Sign in</a>
+  </div>
+</nav>
+
+<!-- ===== Public landing ===== -->
+<main class="wrap wide hidden" id="landing">
+  <section class="gy-hero">
+    <div>
+      <span class="eyebrow">Biomexa Gynae Care</span>
+      <h1>Your gynaecologist, with you every day between visits</h1>
+      <p>For pregnancy care, PCOS and fertility work-up, and gynae treatment. Tell your doctor how you feel in one minute a day, get every medicine and scan reminder on WhatsApp, and share reports without a trip to the clinic.</p>
+      <div class="row">
+        <a class="btn btn-light" href="gynae-auth.html#signup">Join your clinic, free</a>
+        <a class="btn btn-ghost" href="gynae-auth.html">I have an account</a>
+      </div>
+    </div>
+    <div class="gy-hero-card" aria-hidden="true">
+      <div>🤰 <span><b>24w 3d</b><br>Anomaly scan done ✓ · Sugar test due at 24–28 weeks</span></div>
+      <div>💊 <span>Iron + calcium, 9:00 PM<br><small>Reminder sent on WhatsApp · Taken ✓</small></span></div>
+      <div>🩺 <span>BP 118/76 · baby moving well<br><small>Check-in shared with your doctor</small></span></div>
+    </div>
+  </section>
+
+  <h2 class="gy-section-title">Everything your clinic gives you, now between visits too</h2>
+  <div class="gy-feat">
+    <div class="card"><div class="ic">🤰</div><h3>Pregnancy week by week</h3><p class="small muted">Your weeks, due date and every antenatal scan and test, with a reminder before each one.</p></div>
+    <div class="card"><div class="ic">🩺</div><h3>One-minute daily check-in</h3><p class="small muted">BP, sugar, weight, bleeding, pain, baby's movements. Warning signs reach your doctor at once.</p></div>
+    <div class="card"><div class="ic">💊</div><h3>Medicine reminders</h3><p class="small muted">A WhatsApp message at each time. Reply TAKEN, or LATER to be reminded again.</p></div>
+    <div class="card"><div class="ic">📄</div><h3>Reports with an AI reading</h3><p class="small muted">Upload a scan or blood test. Get a quick AI reading, then your doctor's review.</p></div>
+    <div class="card"><div class="ic">🎥</div><h3>Google Meet follow-ups</h3><p class="small muted">Video, audio or chat follow-ups with your gynaecologist, with a reminder 15 minutes before.</p></div>
+    <div class="card"><div class="ic">📈</div><h3>Graphs of your progress</h3><p class="small muted">See your weight, BP, sugar, periods and medicines over time, and a weekly summary on WhatsApp.</p></div>
+  </div>
+
+  <h2 class="gy-section-title" id="how">How it works</h2>
+  <ol class="gy-steps">
+    <li><b>Create your account</b><p class="small muted">With your WhatsApp number. Your clinic may have already added you.</p></li>
+    <li><b>Join your gynaecologist</b><p class="small muted">Pick your clinic, or open the link your clinic shared.</p></li>
+    <li><b>Check in daily</b><p class="small muted">On this page or by replying on WhatsApp, in English or Hindi.</p></li>
+    <li><b>Your doctor follows along</b><p class="small muted">Reviews readings and reports, changes medicines and books follow-ups.</p></li>
+  </ol>
+  <p class="disclaimer small muted mt">Gynae Care supports, but doesn't replace, your clinic visits. In an emergency (heavy bleeding, fits, severe pain, leaking fluid, trouble breathing) go to the nearest hospital.</p>
+</main>
+
+<!-- ===== Logged-in app ===== -->
+<main class="wrap hidden" id="app">
+  <div id="loading" class="card"><p class="muted">Loading your Gynae Care…</p></div>
+
+  <!-- join a clinic -->
+  <section class="hidden" id="joinView">
+    <div class="card">
+      <span class="eyebrow">Step 2 of 2</span>
+      <h2>Join your gynaecologist's clinic</h2>
+      <p class="sub">Choose what you're being cared for, then pick your clinic.</p>
+      <div id="joinMsg" class="notice hidden" role="alert"></div>
+      <form id="joinForm">
+        <div class="field"><label>What is your care for?</label><div class="gy-prog" id="progChoice"></div></div>
+        <div class="field" id="fAnte">
+          <div class="grid grid-2">
+            <div><label for="jLmp">First day of your last period (LMP)</label><input id="jLmp" type="date"></div>
+            <div><label for="jEdd">…or your due date, if your doctor gave one</label><input id="jEdd" type="date"></div>
+          </div>
+        </div>
+        <div class="field hidden" id="fCycle">
+          <div class="grid grid-2">
+            <div><label for="jPeriod">When did your last period start?</label><input id="jPeriod" type="date"></div>
+            <div><label for="jCycle">Usual cycle length (days)</label><input id="jCycle" type="number" min="18" max="90" placeholder="e.g. 30"></div>
+          </div>
+        </div>
+        <div class="field hidden" id="fCond"><label for="jCond">What is the treatment for? (optional)</label><input id="jCond" type="text" maxlength="300" placeholder="e.g. fibroids, heavy periods, after surgery, menopause"></div>
+        <div class="grid grid-2">
+          <div class="field"><label for="jAge">Age</label><input id="jAge" type="number" min="12" max="80"></div>
+          <div class="field"><label for="jWeight">Weight today (kg, optional)</label><input id="jWeight" type="number" step="0.1" min="25" max="200"></div>
+        </div>
+        <div class="field"><label for="clinicSearch">Your clinic</label>
+          <input id="clinicSearch" type="search" placeholder="Search by clinic, doctor or city">
+          <div class="list mt" id="clinicList"></div></div>
+        <label class="check mt"><input type="checkbox" id="jConsent"><span id="consentText"></span></label>
+        <label class="check mt"><input type="checkbox" id="jPromo"><span id="promoText"></span></label>
+        <button class="btn btn-primary mt" id="joinBtn" type="submit">Join clinic</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- the care dashboard -->
+  <section class="hidden" id="dashView">
+    <div class="card">
+      <div class="spread">
+        <div><span class="eyebrow" id="progEyebrow"></span><h2 id="hello"></h2><p class="sub" id="clinicLine"></p></div>
+        <div id="riskBadge"></div>
+      </div>
+      <div id="pendingNote" class="notice info hidden">Your request has been sent to the clinic. You can start check-ins now; your doctor sees them once they accept you.</div>
+      <div id="alertNote" class="notice critical hidden"></div>
+      <div id="stepper" class="mt"></div>
+    </div>
+
+    <div class="tabs mt" role="tablist">
+      <button class="tab active" data-tab="today" role="tab">Today</button>
+      <button class="tab" data-tab="progress" role="tab">Progress</button>
+      <button class="tab" data-tab="reports" role="tab">Reports</button>
+      <button class="tab" data-tab="consults" role="tab">Follow-ups</button>
+      <button class="tab" data-tab="msgs" role="tab">Messages <span class="count hidden" id="msgCount"></span></button>
+      <button class="tab" data-tab="settings" role="tab">Settings</button>
+    </div>
+
+    <div class="ptab" id="tab-today">
+      <div class="grid grid-2 mt">
+        <div class="card" id="trackCard"></div>
+        <div class="card"><h2>Today's medicines</h2><div id="doses"></div></div>
+      </div>
+      <div class="card mt gy-checkin" id="checkinCard">
+        <div class="spread"><h2>Daily check-in</h2><span class="small muted" id="checkinState"></span></div>
+        <p class="sub">Fill in what you have. Everything is optional. You can also reply <b>CHECKIN</b> on WhatsApp.</p>
+        <div id="ciResult" class="notice hidden" role="status"></div>
+        <form id="ciForm"><div id="ciFields"></div>
+          <div class="field"><label for="ciNotes">Anything else for your doctor?</label><textarea id="ciNotes" rows="2" maxlength="1000"></textarea></div>
+          <button class="btn btn-primary" id="ciBtn" type="submit">Save check-in</button></form>
+      </div>
+      <div class="grid grid-2 mt">
+        <div class="card"><h2>Next visit</h2><div id="visitBox"></div></div>
+        <div class="card"><h2>From your clinic</h2><div id="updates"></div></div>
+      </div>
+    </div>
+
+    <div class="ptab hidden" id="tab-progress">
+      <div class="card mt"><div class="spread"><h2>Your progress</h2><button class="btn btn-ghost btn-sm" id="waProgress">Send to my WhatsApp</button></div>
+        <div id="progressView" class="mt"></div></div>
+    </div>
+
+    <div class="ptab hidden" id="tab-reports">
+      <div class="card mt"><h2>Upload a report</h2>
+        <form id="repForm">
+          <div class="grid grid-2">
+            <div class="field"><label for="rCat">Type</label><select id="rCat"></select></div>
+            <div class="field"><label for="rDate">Report date</label><input id="rDate" type="date"></div>
+          </div>
+          <div class="field"><label for="rTitle">Title (optional)</label><input id="rTitle" maxlength="120" placeholder="e.g. Anomaly scan, Thyroid test"></div>
+          <div class="field"><label for="rFiles">Photos or PDF (up to 3, 5MB each)</label><input id="rFiles" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple></div>
+          <div class="field"><label for="rNote">Note for your doctor (optional)</label><textarea id="rNote" rows="2" maxlength="1000"></textarea></div>
+          <button class="btn btn-primary" id="repBtn" type="submit">Upload</button>
+        </form></div>
+      <div class="card mt"><h2>Your reports</h2><div class="list" id="repList"></div></div>
+    </div>
+
+    <div class="ptab hidden" id="tab-consults">
+      <div class="card mt"><h2>Ask for a follow-up</h2>
+        <form id="conForm">
+          <div class="field"><label>How would you like to talk?</label><div class="chips" data-name="mode" data-opts="video:Video (Google Meet),audio:Audio call,chat:Chat"></div></div>
+          <div class="field"><label for="conReason">What would you like to discuss?</label><textarea id="conReason" rows="2" maxlength="600" required></textarea></div>
+          <div class="field"><label for="conSlot">Preferred time (optional)</label><input id="conSlot" maxlength="120" placeholder="e.g. Tomorrow evening after 6"></div>
+          <button class="btn btn-primary" type="submit">Request follow-up</button>
+        </form></div>
+      <div class="card mt"><h2>Your follow-ups</h2><div class="list" id="conList"></div></div>
+    </div>
+
+    <div class="ptab hidden" id="tab-msgs">
+      <div class="card mt"><h2>Messages with your clinic</h2><div class="thread" id="thread"></div>
+        <form class="composer" id="msgForm"><textarea id="msgText" maxlength="2000" placeholder="Write to your doctor…" aria-label="Message"></textarea><button class="btn btn-primary" type="submit">Send</button></form>
+        <p class="small muted mt">For anything urgent, call your clinic or go to the nearest hospital.</p></div>
+    </div>
+
+    <div class="ptab hidden" id="tab-settings">
+      <div class="card mt"><h2>WhatsApp</h2>
+        <div class="gy-switch"><div><b>Health tips and clinic offers</b><div class="small muted" id="promoHelp"></div></div><label class="gy-toggle"><input type="checkbox" id="sPromo" aria-label="Health tips and clinic offers"><span></span></label></div>
+        <div class="gy-switch"><div><b>Turn on reminders</b><div class="small muted">Say hi to Biomexa on WhatsApp once, so reminders always reach you.</div></div><a class="btn btn-ghost btn-sm" id="waHi" target="_blank" rel="noopener">Open WhatsApp</a></div>
+      </div>
+      <div class="card mt" id="cycleCard"><h2>Periods</h2>
+        <div class="grid grid-2"><div class="field"><label for="sPeriod">Last period started</label><input id="sPeriod" type="date"></div>
+        <div class="field"><label for="sCycle">Usual cycle length (days)</label><input id="sCycle" type="number" min="18" max="90"></div></div>
+        <button class="btn btn-primary btn-sm" id="sSave">Save</button></div>
+      <div class="card mt"><h2>Your consent</h2><p class="small muted" id="consentShow"></p></div>
+    </div>
+  </section>
+</main>
+
+<script src="js/ivf-common.js"></script>
+<script src="js/ivf-charts.js"></script>
+<script src="js/gyn-common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const token = localStorage.getItem('gynToken');
+const WA = '919625339181';
+const clinicCode = (new URLSearchParams(location.search).get('clinic') || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+let me = null, clinics = [], msgTimer = null;
+const call = (path, opts = {}) => IVF.api(path, { ...opts, token }).catch(err => { if (err.status === 401) logout(); throw err; });
+function logout() { localStorage.removeItem('gynToken'); localStorage.removeItem('gynUser'); window.location.href = 'gynae-auth.html'; }
+const user = (() => { try { return JSON.parse(localStorage.getItem('gynUser') || '{}'); } catch { return {}; } })();
+
+if (!token) {
+  if (clinicCode) location.replace('gynae-auth.html?clinic=' + clinicCode);
+  $('landing').classList.remove('hidden');
+} else {
+  $('navIn').classList.remove('hidden'); $('navOut').classList.add('hidden'); $('app').classList.remove('hidden');
+  boot();
+}
+
+function chips(root = document) {
+  root.querySelectorAll('.chips[data-name]').forEach(el => {
+    el.innerHTML = el.dataset.opts.split(',').map(o => { const [v, l] = o.split(':'); return `<label class="chip-opt"><input type="radio" name="${el.dataset.name}" value="${v}"><span>${l}</span></label>`; }).join('');
+  });
+}
+chips();
+const pick = name => document.querySelector(`input[name="${name}"]:checked`)?.value;
+
+async function boot() {
+  try {
+    await GYN.loadMeta();
+    me = await call('/api/gyn/me');
+    $('loading').classList.add('hidden');
+    $('waHi').href = `https://wa.me/${WA}?text=` + encodeURIComponent('Hi Biomexa Gynae Care');
+    if (!me.episode || me.episode.status === 'declined' || me.episode.status === 'completed') return showJoin();
+    renderDash();
+  } catch (err) {
+    $('loading').innerHTML = `<div class="notice critical">${IVF.esc(err.message)} <button class="btn btn-primary btn-sm" onclick="location.reload()">Try again</button></div>`;
+  }
+}
+
+// ---------- join ----------
+async function showJoin() {
+  $('joinView').classList.remove('hidden');
+  if (me.episode?.status === 'declined') { $('joinMsg').className = 'notice watch'; $('joinMsg').textContent = `${me.episode.clinicName} could not take your request. Please choose another clinic.`; }
+  if (me.episode?.status === 'completed') { $('joinMsg').className = 'notice info'; $('joinMsg').textContent = `Your care with ${me.episode.clinicName} was completed. You can start again with any clinic below.`; }
+  $('consentText').textContent = GYN.meta.consentText;
+  $('promoText').textContent = GYN.meta.marketingText + ' (optional)';
+  const P = GYN.meta.programs;
+  $('progChoice').innerHTML = Object.values(P).map((p, i) => `<label class="${i === 0 ? 'selected' : ''}"><input type="radio" name="program" value="${p.key}" ${i === 0 ? 'checked' : ''}><b>${IVF.esc(p.label)}</b><div class="small muted">${IVF.esc(p.desc)}</div></label>`).join('');
+  $('progChoice').addEventListener('change', () => {
+    const v = pick('program');
+    $('progChoice').querySelectorAll('label').forEach(l => l.classList.toggle('selected', l.querySelector('input').checked));
+    $('fAnte').classList.toggle('hidden', v !== 'antenatal'); $('fCycle').classList.toggle('hidden', v !== 'pcos'); $('fCond').classList.toggle('hidden', v !== 'gynae');
+    renderClinics();
+  });
+  clinics = await call('/api/gyn/clinics' + (clinicCode ? '?code=' + clinicCode : '')).catch(() => []);
+  if (clinicCode && !clinics.length) clinics = await call('/api/gyn/clinics').catch(() => []);
+  renderClinics();
+}
+function renderClinics() {
+  const q = $('clinicSearch').value.trim().toLowerCase(), prog = pick('program');
+  const list = clinics.filter(c => !q || `${c.clinicName} ${c.doctorName} ${c.city}`.toLowerCase().includes(q)).filter(c => !c.services?.length || c.services.includes(prog) || clinicCode);
+  const sel = document.querySelector('input[name=clinic]:checked')?.value || (clinicCode && clinics[0]?.code === clinicCode ? clinics[0].clinicId : '');
+  $('clinicList').innerHTML = list.length ? list.map(c => `<label class="gy-clinic ${sel === c.clinicId ? 'selected' : ''}"><input type="radio" name="clinic" value="${c.clinicId}" ${sel === c.clinicId ? 'checked' : ''}>
+    <div><b>${IVF.esc(c.clinicName)}</b><div class="small muted">${IVF.esc(c.doctorName)}${c.experienceYears ? ` · ${c.experienceYears} yrs` : ''} · ${IVF.esc(c.city || '')}</div>${c.timings ? `<div class="small muted">🕒 ${IVF.esc(c.timings)}</div>` : ''}</div></label>`).join('')
+    : '<div class="empty small">No clinic found. Ask your gynaecologist for their Biomexa clinic link.</div>';
+}
+$('clinicSearch').addEventListener('input', renderClinics);
+$('clinicList').addEventListener('change', () => $('clinicList').querySelectorAll('.gy-clinic').forEach(l => l.classList.toggle('selected', l.querySelector('input').checked)));
+$('joinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const m = $('joinMsg'); m.className = 'notice hidden';
+  const clinicId = pick('clinic'), program = pick('program');
+  const err = t => { m.className = 'notice critical'; m.textContent = t; m.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  if (!clinicId) return err('Please choose your clinic.');
+  if (program === 'antenatal' && !$('jLmp').value && !$('jEdd').value) return err('Please enter the first day of your last period, or your due date.');
+  if (!$('jConsent').checked) return err('Please read and accept the consent to continue.');
+  $('joinBtn').disabled = true;
+  try {
+    const body = { clinicId, program, consent: true, marketingOptIn: $('jPromo').checked, age: $('jAge').value, weightKg: $('jWeight').value, patientName: user.name,
+      lmpDate: program === 'antenatal' ? $('jLmp').value : '', eddDate: program === 'antenatal' ? $('jEdd').value : '', lastPeriodStart: program === 'pcos' ? $('jPeriod').value : '', cycleLengthDays: $('jCycle').value, condition: $('jCond').value };
+    const r = await call('/api/gyn/enroll', { method: 'POST', body });
+    IVF.toast(r.message);
+    $('joinView').classList.add('hidden');
+    me = await call('/api/gyn/me'); renderDash();
+  } catch (e2) { err(e2.message); } finally { $('joinBtn').disabled = false; }
+});
+
+// ---------- dashboard ----------
+function renderDash() {
+  const ep = me.episode, P = GYN.meta.programs[ep.program];
+  $('dashView').classList.remove('hidden');
+  $('progEyebrow').textContent = P.label;
+  $('hello').textContent = `Hello, ${(ep.patientName || user.name || '').split(' ')[0] || 'there'}`;
+  $('clinicLine').textContent = `${ep.clinicName}${me.doctorName ? ' · ' + me.doctorName : ''}${me.clinic?.phone ? ' · ☎ ' + me.clinic.phone : ''}`;
+  $('riskBadge').innerHTML = IVF.sevBadge(ep.riskLevel);
+  $('pendingNote').classList.toggle('hidden', ep.status !== 'pending');
+  const open = (me.recentAlerts || []).find(a => !a.acknowledged && a.severity !== 'watch');
+  $('alertNote').classList.toggle('hidden', !open);
+  if (open) $('alertNote').innerHTML = `<b>Warning signs reported ${IVF.ago(open.createdAt)}:</b> ${IVF.esc(open.reasons.join('; '))}. Your doctor has been told. If it gets worse, call your clinic or go to the nearest hospital.`;
+  $('stepper').innerHTML = GYN.stepperHtml(ep.program, ep.stage);
+  $('msgCount').textContent = me.unreadMessages; $('msgCount').classList.toggle('hidden', !me.unreadMessages);
+  renderTrack(); renderDoses(); renderCheckin(); renderVisit(); renderUpdates(); renderSettings();
+}
+function renderTrack() {
+  const ep = me.episode, c = $('trackCard');
+  if (ep.program === 'antenatal') {
+    c.innerHTML = `<h2>Your pregnancy</h2>${GYN.pregnancyHtml(me.pregnancy) || '<div class="empty small">Your doctor will add your due date.</div>'}<h3 class="mt">Scans and tests</h3>${GYN.ancHtml((me.anc || []).filter(a => a.state !== 'done').slice(0, 4))}`;
+  } else {
+    const days = ep.lastPeriodStart ? Math.round((new Date() - new Date(ep.lastPeriodStart + 'T00:00:00')) / 864e5) : null;
+    c.innerHTML = `<h2>${ep.program === 'pcos' ? 'Your cycle' : 'Your care'}</h2>
+      <div class="kv"><div><span class="muted">Stage</span><b>${IVF.esc(GYN.stageLabel(ep.program, ep.stage))}</b></div>
+      ${ep.condition ? `<div><span class="muted">For</span><b>${IVF.esc(ep.condition)}</b></div>` : ''}
+      <div><span class="muted">Last period</span><b>${ep.lastPeriodStart ? `${GYN.dayLabel(ep.lastPeriodStart)} (day ${days + 1})` : '—'}</b></div>
+      ${me.nextPeriod ? `<div><span class="muted">Next period expected</span><b>${GYN.dayLabel(me.nextPeriod)}</b></div>` : ''}</div>
+      <button class="btn btn-ghost btn-sm mt" id="periodBtn">🌸 My period started today</button>
+      ${ep.planNotes ? `<div class="notice info mt"><b>Your plan:</b> ${IVF.esc(ep.planNotes)}</div>` : ''}`;
+    $('periodBtn').onclick = async () => { const r = await call('/api/gyn/logs', { method: 'POST', body: { periodToday: true } }).catch(e => IVF.toast(e.message, true)); if (r) { IVF.toast('Logged: period started today.'); me = await call('/api/gyn/me'); renderDash(); } };
+  }
+  if (ep.program === 'antenatal' && ep.planNotes) c.insertAdjacentHTML('beforeend', `<div class="notice info mt"><b>Your plan:</b> ${IVF.esc(ep.planNotes)}</div>`);
+}
+function renderDoses() {
+  const d = me.doses || [];
+  $('doses').innerHTML = d.length ? d.map(x => `<div class="dose"><div><div class="name">${IVF.esc(x.medicineName)}</div><div class="small muted">${IVF.esc(x.dosage || '')} · ${IVF.fmtTime(x.scheduledAt)}</div></div>
+    <div>${x.status === 'pending' ? `<button class="btn btn-primary btn-sm" data-dose="${x._id}" data-s="taken">Taken</button> <button class="btn btn-ghost btn-sm" data-dose="${x._id}" data-s="missed">Missed</button>` : x.status === 'taken' ? '<span class="badge b-ok">Taken</span>' : '<span class="badge b-high">Missed</span>'}</div></div>`).join('')
+    : `<div class="empty small">${(me.medications || []).length ? 'No doses left for today.' : 'Your doctor hasn\'t added medicines yet. Reminders start once they do.'}</div>`;
+}
+$('doses').addEventListener('click', async e => {
+  const b = e.target.closest('[data-dose]'); if (!b) return;
+  b.disabled = true;
+  try { await call(`/api/gyn/doses/${b.dataset.dose}/status`, { method: 'POST', body: { status: b.dataset.s } }); me = await call('/api/gyn/me'); renderDoses(); }
+  catch (err) { IVF.toast(err.message, true); b.disabled = false; }
+});
+
+// check-in fields follow what this programme tracks
+const F = {
+  weightKg: ['num', 'Weight (kg)', 'step="0.1" min="25" max="200"'], waistCm: ['num', 'Waist (cm)', 'min="40" max="200"'],
+  sugarFasting: ['num', 'Fasting sugar (mg/dL)', 'min="30" max="600"'], sugarPostMeal: ['num', 'Sugar 2 h after a meal (mg/dL)', 'min="30" max="600"'],
+  temperatureF: ['num', 'Temperature (°F)', 'step="0.1" min="30" max="110"'],
+  bleeding: ['chips', 'Bleeding', 'none:None,spotting:Spotting,light:Light,heavy:Heavy'], discharge: ['chips', 'Discharge', 'none:None,normal:Normal,smelly:Smelly / itchy'],
+  nausea: ['chips', 'Nausea', 'none:None,mild:Mild,vomiting:Vomiting'], fetalMovement: ['chips', 'Baby\'s movements', 'normal:Moving well,reduced:Less than usual,none:Not moving'],
+  swelling: ['chips', 'Swelling', 'none:None,feet:Feet / ankles,face_hands:Face or hands'], mood: ['chips', 'How are you feeling emotionally?', 'good:Good,okay:Okay,low:Low,very_low:Very low']
+};
+const YN = { headache: 'Headache', visionBlur: 'Blurred vision', leakingFluid: 'Leaking fluid / water', breathlessness: 'Breathless', urineBurning: 'Burning urine', hotFlushes: 'Hot flushes', periodToday: 'Period started today' };
+function renderCheckin() {
+  const ep = me.episode, fields = GYN.meta.programs[ep.program].fields;
+  let html = '<div class="grid grid-2">';
+  for (const f of fields) { const d = F[f]; if (d && d[0] === 'num') html += `<div class="field"><label for="ci_${f}">${d[1]}</label><input id="ci_${f}" type="number" ${d[2]}></div>`; }
+  if (fields.includes('bpSystolic')) html += `<div class="field"><label>Blood pressure</label><div class="gy-bp"><input id="ci_bpSystolic" type="number" min="60" max="260" placeholder="Top" aria-label="Top number"><span>/</span><input id="ci_bpDiastolic" type="number" min="30" max="160" placeholder="Bottom" aria-label="Bottom number"></div></div>`;
+  html += '</div>';
+  if (fields.includes('painScore')) html += `<div class="field"><label>Pain (0 = none, 10 = worst)</label><div class="chips pain-scale">${Array.from({ length: 11 }, (_, i) => `<label class="chip-opt"><input type="radio" name="painScore" value="${i}"><span>${i}</span></label>`).join('')}</div></div>`;
+  for (const f of fields) { const d = F[f]; if (d && d[0] === 'chips' && !(f === 'fetalMovement' && (me.pregnancy?.weeks ?? 99) < 18)) html += `<div class="field"><label>${d[1]}</label><div class="chips" data-name="${f}" data-opts="${d[2]}"></div></div>`; }
+  const yn = fields.filter(f => YN[f]);
+  if (yn.length) html += `<div class="field"><label>Any of these today?</label><div class="gy-yn">${yn.map(f => `<label><input type="checkbox" id="ci_${f}">${YN[f]}</label>`).join('')}</div></div>`;
+  $('ciFields').innerHTML = html; chips($('ciFields'));
+  $('checkinState').textContent = me.todayLog ? `✓ Checked in today at ${IVF.fmtTime(me.todayLog.createdAt)}` : 'Not checked in today';
+}
+$('ciForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const fields = GYN.meta.programs[me.episode.program].fields, body = { notes: $('ciNotes').value };
+  for (const f of fields) {
+    if (F[f]?.[0] === 'num' || f === 'bpSystolic' || f === 'bpDiastolic') { const v = $('ci_' + f)?.value; if (v) body[f] = v; }
+    else if (F[f]?.[0] === 'chips' || f === 'painScore') { const v = pick(f); if (v !== undefined) body[f] = v; }
+    else if (YN[f]) { if ($('ci_' + f)?.checked) body[f] = true; }
+  }
+  $('ciBtn').disabled = true;
+  try {
+    const r = await call('/api/gyn/logs', { method: 'POST', body });
+    const box = $('ciResult'); box.className = 'notice ' + ({ critical: 'critical', high: 'high', watch: 'watch' }[r.severity] || 'ok');
+    box.innerHTML = (r.flags?.length ? `<b>${IVF.esc(r.flags.map(f => f.message).join('; '))}</b><br>` : '') + IVF.esc(r.message);
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('ciForm').reset(); me = await call('/api/gyn/me'); renderCheckin(); $('riskBadge').innerHTML = IVF.sevBadge(me.episode.riskLevel);
+  } catch (err) { IVF.toast(err.message, true); } finally { $('ciBtn').disabled = false; }
+});
+function renderVisit() {
+  const ep = me.episode, c = me.consults?.find(x => x.status === 'scheduled');
+  $('visitBox').innerHTML = (ep.nextVisitDate ? `<div class="kv"><div><span class="muted">Clinic visit</span><b>${GYN.dayLabel(ep.nextVisitDate)}</b></div>${ep.nextVisitNote ? `<div><span class="muted">Note</span><b>${IVF.esc(ep.nextVisitNote)}</b></div>` : ''}${me.clinic?.address ? `<div><span class="muted">Where</span><b>${IVF.esc(me.clinic.address)}</b></div>` : ''}</div>` : '<div class="empty small">No visit booked yet.</div>')
+    + (c ? `<div class="notice info mt">📅 Follow-up ${IVF.fmtDateTime(c.scheduledAt)} (${c.mode}) ${c.meetingLink ? `<a class="btn btn-primary btn-sm" href="${IVF.esc(c.meetingLink)}" target="_blank" rel="noopener">Join Google Meet</a>` : ''}</div>` : '');
+}
+function renderUpdates() {
+  const u = me.updates || [];
+  $('updates').innerHTML = u.length ? u.map(x => `<div class="item gy-update"><b>${IVF.esc(x.title || x.clinicName)}</b><div class="small">${IVF.esc(x.body)}</div><div class="small muted">${IVF.ago(x.at)}</div></div>`).join('')
+    : `<div class="empty small">${me.episode.marketingOptIn ? 'Health tips and news from your clinic will show here.' : 'Turn on health tips in Settings to get news and offers from your clinic.'}</div>`;
+}
+function renderSettings() {
+  const ep = me.episode;
+  $('sPromo').checked = !!ep.marketingOptIn; $('promoHelp').textContent = GYN.meta.marketingText;
+  $('sPeriod').value = ep.lastPeriodStart || ''; $('sCycle').value = ep.cycleLengthDays || '';
+  $('cycleCard').classList.toggle('hidden', ep.program === 'antenatal');
+  $('consentShow').textContent = ep.consent?.text ? `${ep.consent.text} (agreed ${IVF.fmtDate(ep.consent.acceptedAt)})` : '';
+}
+$('sPromo').addEventListener('change', async () => {
+  try { await call('/api/gyn/me', { method: 'PATCH', body: { marketingOptIn: $('sPromo').checked } }); me.episode.marketingOptIn = $('sPromo').checked; IVF.toast($('sPromo').checked ? 'You will get health tips and clinic news.' : 'Health tips and offers turned off.'); renderUpdates(); }
+  catch (err) { IVF.toast(err.message, true); $('sPromo').checked = !$('sPromo').checked; }
+});
+$('sSave').onclick = async () => { try { await call('/api/gyn/me', { method: 'PATCH', body: { lastPeriodStart: $('sPeriod').value, cycleLengthDays: $('sCycle').value } }); IVF.toast('Saved.'); me = await call('/api/gyn/me'); renderTrack(); } catch (err) { IVF.toast(err.message, true); } };
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab[data-tab]').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab[data-tab]').forEach(x => x.classList.toggle('active', x === t));
+  document.querySelectorAll('.ptab').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + t.dataset.tab));
+  clearInterval(msgTimer);
+  ({ progress: loadProgress, reports: loadReports, consults: loadConsults, msgs: () => { loadMsgs(); msgTimer = setInterval(loadMsgs, 15000); } }[t.dataset.tab] || (() => {}))();
+}));
+
+async function loadProgress() {
+  $('progressView').innerHTML = '<p class="muted">Loading…</p>';
+  try { const pr = await call('/api/gyn/progress'); GYN.renderProgress($('progressView'), pr, { audience: 'patient', program: me.episode.program }); }
+  catch (err) { $('progressView').innerHTML = `<div class="notice critical">${IVF.esc(err.message)}</div>`; }
+}
+$('waProgress').onclick = async () => { try { const r = await call('/api/gyn/progress/whatsapp', { method: 'POST' }); if (r.waLink) window.open(r.waLink, '_blank'); IVF.toast(r.message); } catch (err) { IVF.toast(err.message, true); } };
+
+// reports
+async function loadReports() {
+  if (!$('rCat').options.length) $('rCat').innerHTML = Object.entries(GYN.meta.reportCategories).map(([k, v]) => `<option value="${k}">${IVF.esc(v)}</option>`).join('');
+  const list = await call('/api/gyn/reports').catch(() => []);
+  $('repList').innerHTML = list.length ? list.map(r => `<div class="item"><div class="spread"><div><div class="title">${IVF.esc(r.title)}</div><div class="small muted">${IVF.fmtDate(r.reportDate || r.uploadedAt)} · ${r.files.length} file(s)</div></div>
+      ${r.reviewStatus === 'reviewed' ? '<span class="badge b-ok">Reviewed by doctor</span>' : '<span class="badge b-watch">Awaiting review</span>'}</div>
+      <div class="row mt">${r.files.map((f, i) => `<button class="btn btn-ghost btn-sm" data-file="${r._id}" data-i="${i}">📎 ${IVF.esc(f.fileName)}</button>`).join('')}</div>
+      ${r.results?.length ? `<table class="res-table ro mt"><tbody>${r.results.map(x => `<tr class="flag-${x.flag || 'normal'}"><td>${IVF.esc(x.name)}</td><td><b>${IVF.esc(x.value)}</b> ${IVF.esc(x.unit || '')}</td><td class="small muted">${IVF.esc(x.refRange || '')}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${r.doctorFindings ? `<div class="notice ok mt"><b>Doctor's findings:</b> ${IVF.esc(r.doctorFindings)}${r.doctorAdvice ? `<br><b>Advice:</b> ${IVF.esc(r.doctorAdvice)}` : ''}</div>` : ''}
+      ${r.aiSummary ? `<details class="mt"><summary class="small"><b>Quick AI reading</b> (not checked by your doctor yet)</summary><div class="pre small mt">${IVF.rich(r.aiSummary)}</div></details>` : r.aiStatus === 'pending' ? '<p class="small muted mt">AI reading in progress…</p>' : ''}</div>`).join('')
+    : '<div class="empty small">No reports yet.</div>';
+}
+$('repList').addEventListener('click', async e => { const b = e.target.closest('[data-file]'); if (!b) return; try { IVF.showFile(await call(`/api/gyn/reports/${b.dataset.file}/file/${b.dataset.i}`)); } catch (err) { IVF.toast(err.message, true); } });
+$('repForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('repBtn').disabled = true;
+  try {
+    const files = await IVF.readFiles($('rFiles'), 3);
+    if (!files.length) throw new Error('Please choose a photo or PDF of the report.');
+    const r = await call('/api/gyn/reports', { method: 'POST', body: { files, category: $('rCat').value, title: $('rTitle').value, reportDate: $('rDate').value, note: $('rNote').value } });
+    IVF.toast(r.message); $('repForm').reset(); loadReports(); setTimeout(loadReports, 25000);
+  } catch (err) { IVF.toast(err.message, true); } finally { $('repBtn').disabled = false; }
+});
+
+// follow-ups
+document.querySelector('input[name=mode][value=video]').checked = true;
+async function loadConsults() {
+  const list = await call('/api/gyn/consults').catch(() => []);
+  $('conList').innerHTML = list.length ? list.map(c => `<div class="item"><div class="spread"><div><div class="title">${IVF.esc(c.reason)}</div>
+    <div class="small muted">${c.mode} · ${c.status === 'scheduled' ? IVF.fmtDateTime(c.scheduledAt) + ' (' + IVF.countdown(c.scheduledAt) + ')' : c.status}${c.preferredSlot && c.status === 'requested' ? ' · you asked for ' + IVF.esc(c.preferredSlot) : ''}</div></div>
+    <div class="row">${c.status === 'scheduled' && c.meetingLink ? `<a class="btn btn-primary btn-sm" href="${IVF.esc(c.meetingLink)}" target="_blank" rel="noopener">Join Google Meet</a>` : ''}${['requested', 'scheduled'].includes(c.status) ? `<button class="btn btn-ghost btn-sm" data-cancel="${c._id}">Cancel</button>` : ''}</div></div>
+    ${c.doctorSummary ? `<div class="notice ok mt small"><b>Doctor's notes:</b> ${IVF.esc(c.doctorSummary)}</div>` : ''}</div>`).join('') : '<div class="empty small">No follow-ups yet.</div>';
+}
+$('conList').addEventListener('click', async e => { const b = e.target.closest('[data-cancel]'); if (!b) return; try { await call(`/api/gyn/consults/${b.dataset.cancel}/cancel`, { method: 'POST' }); loadConsults(); } catch (err) { IVF.toast(err.message, true); } });
+$('conForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { const r = await call('/api/gyn/consults', { method: 'POST', body: { mode: pick('mode'), reason: $('conReason').value, preferredSlot: $('conSlot').value } }); IVF.toast(r.message); $('conForm').reset(); document.querySelector('input[name=mode][value=video]').checked = true; loadConsults(); }
+  catch (err) { IVF.toast(err.message, true); }
+});
+
+// messages
+async function loadMsgs() {
+  const list = await call('/api/gyn/messages').catch(() => null); if (!list) return;
+  $('thread').innerHTML = list.length ? list.map(m => `<div class="bubble ${m.from === 'patient' ? 'me' : 'them'}">${IVF.esc(m.text)}<div class="t">${m.from === 'patient' ? 'You' : IVF.esc(m.senderName || 'Doctor')} · ${IVF.fmtDateTime(m.createdAt)}</div></div>`).join('') : '<div class="empty small">No messages yet. Write to your doctor below.</div>';
+  $('thread').scrollTop = $('thread').scrollHeight; $('msgCount').classList.add('hidden');
+}
+$('msgForm').addEventListener('submit', async e => {
+  e.preventDefault(); const text = $('msgText').value.trim(); if (!text) return;
+  try { await call('/api/gyn/messages', { method: 'POST', body: { text } }); $('msgText').value = ''; loadMsgs(); } catch (err) { IVF.toast(err.message, true); }
+});
+</script>
+<script src="js/support.js" defer></script>
+</body>
+</html>

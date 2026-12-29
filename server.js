@@ -19,6 +19,7 @@ const msgSwitch = require('./msg91/switches'); // Admin → Messages: on/off per
 const { buildInvoicePdf, gstSplit, seller: invoiceSeller } = require('./invoice/invoice');
 const { buildJourneyPdf, analyseJourney } = require('./report/journey');
 const ivfCare = require('./ivf/routes'); // Biomexa IVF Care — separate module, mounted near the end of this file
+const gynCare = require('./gyn/routes'); // Biomexa Gynae Care — separate module for gynaecologists, mounted near the end
 
 const app = express();
 app.set('trust proxy', 1); // Render sits behind a reverse proxy — without this, req.ip returns
@@ -332,6 +333,33 @@ async function callGeminiModel(model, parts, maxRetries, attempt = 0) {
   }
   const text = data.candidates?.[0]?.content?.parts?.find(p => p.text)?.text || 'No analysis returned.';
   return { ok: true, analysis: text };
+}
+
+// Plain text generation (patient summaries for doctors, clinic message drafts). Gemini first,
+// Claude as the fallback, same as document reading. Returns { ok, text } or { ok: false }.
+async function aiText(prompt) {
+  if (GEMINI_API_KEY) {
+    for (let i = 0; i < GEMINI_MODELS.length; i++) {
+      try {
+        const r = await callGeminiModel(GEMINI_MODELS[i], [{ text: prompt }], i === GEMINI_MODELS.length - 1 ? 2 : 1);
+        if (r.ok && r.analysis && r.analysis !== 'No analysis returned.') return { ok: true, text: r.analysis, provider: GEMINI_MODELS[i] };
+      } catch (err) { console.log(`⚠️ ${GEMINI_MODELS[i]} text error:`, err.message); }
+    }
+  }
+  if (ANTHROPIC_API_KEY) {
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: 'claude-sonnet-5', max_tokens: 900, messages: [{ role: 'user', content: prompt }] }),
+        signal: AbortSignal.timeout(60000)
+      });
+      const data = await res.json();
+      const text = res.ok && data.content?.find(b => b.type === 'text')?.text;
+      if (text) return { ok: true, text, provider: 'claude' };
+    } catch (err) { console.log('⚠️ Claude text error:', err.message); }
+  }
+  return { ok: false, reason: GEMINI_API_KEY || ANTHROPIC_API_KEY ? 'failed' : 'not_configured' };
 }
 
 async function analyzeDocumentWithGemini(files, language, documentType = 'prescription', audience = 'patient', referenceContext = '', patientContext = '') {
@@ -1546,6 +1574,49 @@ async function sendIvfUpdateTemplate(phone, title, details) {
   }
 }
 
+// ===== GYNAE CARE TEMPLATES =====
+// 1) UTILITY template, e.g. gyn_care_update:
+//      "Biomexa Gynae Care update: {{1}}\n\n{{2}}\n\nOpen your Gynae Care portal for the full details: biomexapharmaceuticals.com/gynae.html"
+//    {{1}} = title, {{2}} = details. Used for care messages (visit and pregnancy reminders, reviews…)
+//    when the patient hasn't messaged Biomexa in the last 24 hours.
+// 2) MARKETING template, e.g. clinic_offer_update:
+//      "Message from {{1}}:\n\n{{2}}\n\nReply STOP to stop clinic updates."
+//    {{1}} = clinic name, {{2}} = the message. Used ONLY for clinic campaigns, health tips and
+//    check-up recalls to patients who opted in. Never send care content on it, nor offers on (1).
+let MSG91_GYN_UPDATE_TEMPLATE_NAME = process.env.MSG91_GYN_UPDATE_TEMPLATE_NAME || null;
+let MSG91_GYN_PROMO_TEMPLATE_NAME = process.env.MSG91_GYN_PROMO_TEMPLATE_NAME || null;
+async function sendTwoVarTemplate(kind, name, phone, v1, v2, max2 = 700) {
+  const off = await msgSwitch.gate(kind); if (off) return off;
+  if (!MSG91_CONFIGURED || !name) return { success: false, provider: `msg91_${kind}_template_not_configured` };
+  try {
+    const res = await fetch('https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'authkey': MSG91_AUTH_KEY },
+      body: JSON.stringify({
+        integrated_number: MSG91_INTEGRATED_NUMBER, content_type: 'template',
+        payload: { messaging_product: 'whatsapp', type: 'template', template: {
+          name, language: { code: waTpl.langFor(name, MSG91_TEMPLATE_LANG), policy: 'deterministic' },
+          namespace: waTpl.namespaceFor(name, MSG91_TEMPLATE_NAMESPACE),
+          to_and_components: [{ to: [waNumber(phone)], components: waTpl.fitComponents(name, {
+            body_1: { type: 'text', value: sanitizeTemplateParam(v1, 80) || 'Update' },
+            body_2: { type: 'text', value: sanitizeTemplateParam(v2, max2) || '-' }
+          }) }]
+        } }
+      }),
+      signal: AbortSignal.timeout(10000)
+    });
+    const data = await res.json();
+    if (!res.ok) { console.log(`⚠️ MSG91 ${name} template send failed:`, JSON.stringify(data).substring(0, 400)); return { success: false, provider: 'msg91', detail: data }; }
+    console.log(`✅ MSG91 ${name} template sent to`, phone);
+    return { success: true, provider: 'msg91' };
+  } catch (err) { console.log(`⚠️ MSG91 ${name} template error:`, err.message); return { success: false, provider: 'msg91', detail: err.message }; }
+}
+const sendGynUpdateTemplate = (phone, title, details) => sendTwoVarTemplate('gyn_updates', MSG91_GYN_UPDATE_TEMPLATE_NAME, phone, title, details);
+async function sendGynPromoTemplate(phone, clinicName, message) {
+  if (!MSG91_GYN_PROMO_TEMPLATE_NAME) return { success: false, provider: 'msg91_gyn_promo_template_not_configured' };
+  return sendTwoVarTemplate('gyn_promo', MSG91_GYN_PROMO_TEMPLATE_NAME, phone, clinicName, message, 900);
+}
+
 // Setup: create + get Meta approval for a UTILITY template in MSG91 named e.g. biomexa_care_renewal:
 //   Body: "Hi {{1}}, {{2}}\n\nYour treatment: {{3}}\n\nRenew Biomexa Care to keep Talk to a Doctor, treatment reports,
 //          AI report analysis and reminders for all your medicines. Plans from ₹99/month: biomexapharmaceuticals.com/subscribe.html"
@@ -1605,7 +1676,8 @@ const WA_TPL_ENV = {
   otp: process.env.MSG91_OTP_TEMPLATE_NAME, login: process.env.MSG91_LOGIN_TEMPLATE_NAME, signup: process.env.MSG91_SIGNUP_TEMPLATE_NAME,
   ivf_update: process.env.MSG91_IVF_UPDATE_TEMPLATE_NAME, renewal: process.env.MSG91_RENEWAL_TEMPLATE_NAME, order: process.env.MSG91_ORDER_TEMPLATE_NAME,
   course: process.env.MSG91_COURSE_TEMPLATE_NAME, ad: process.env.MSG91_AD_TEMPLATE_NAME, lead: process.env.MSG91_LEAD_TEMPLATE_NAME,
-  receipt: process.env.MSG91_RECEIPT_TEMPLATE_NAME
+  receipt: process.env.MSG91_RECEIPT_TEMPLATE_NAME,
+  gyn_update: process.env.MSG91_GYN_UPDATE_TEMPLATE_NAME, gyn_promo: process.env.MSG91_GYN_PROMO_TEMPLATE_NAME
 };
 const WA_TPL_SET = {
   dose: n => { MSG91_DOSE_TEMPLATE_NAME = n; }, risk: n => { MSG91_RISK_TEMPLATE_NAME = n; },
@@ -1614,7 +1686,8 @@ const WA_TPL_SET = {
   otp: n => { MSG91_OTP_TEMPLATE_NAME = n; }, login: n => { MSG91_LOGIN_TEMPLATE_NAME = n; }, signup: n => { MSG91_SIGNUP_TEMPLATE_NAME = n; },
   ivf_update: n => { MSG91_IVF_UPDATE_TEMPLATE_NAME = n; }, renewal: n => { MSG91_RENEWAL_TEMPLATE_NAME = n; }, order: n => { MSG91_ORDER_TEMPLATE_NAME = n; },
   course: n => { MSG91_COURSE_TEMPLATE_NAME = n; }, ad: n => { MSG91_AD_TEMPLATE_NAME = n; }, lead: n => { MSG91_LEAD_TEMPLATE_NAME = n; },
-  receipt: n => { MSG91_RECEIPT_TEMPLATE_NAME = n; }
+  receipt: n => { MSG91_RECEIPT_TEMPLATE_NAME = n; },
+  gyn_update: n => { MSG91_GYN_UPDATE_TEMPLATE_NAME = n; }, gyn_promo: n => { MSG91_GYN_PROMO_TEMPLATE_NAME = n; }
 };
 let waTplSyncing = null;
 async function syncWhatsAppTemplates() {
@@ -2240,8 +2313,10 @@ app.post('/api/auth/register', signupLimiter, async (req, res) => {
     // configured — same fix already proven for risk_alert.
     // IVF Care sign-ups (from ivf-auth.html) get an IVF welcome pointing back to IVF Care, not the
     // general medicine-reminder portal.
-    const isIvf = req.body.program === 'ivf';
-    const welcomeMsg = isIvf
+    const isIvf = req.body.program === 'ivf', isGyn = req.body.program === 'gynae';
+    const welcomeMsg = isGyn
+      ? `🩷 Welcome to Biomexa Gynae Care, ${name}!\n\nNext step: join your gynaecologist's clinic so your doctor can follow your care. You'll then get medicine, visit and pregnancy reminders here on WhatsApp.\n\n${SITE_URL}/gynae.html\n\n- Biomexa Gynae Care`
+      : isIvf
       ? `🎉 Welcome to Biomexa IVF Care, ${name}!\n\nNext step: choose your IVF centre so your doctor can follow your treatment. You'll then get injection and trigger-shot reminders here on WhatsApp.\n\n${SITE_URL}/ivf.html\n\n- Biomexa IVF Care`
       : `🎉 Welcome to Biomexa, ${name}!\n\nYour WhatsApp dose reminders are now active. We'll notify you when it's time to take your medicine.\n\nReply CONFIRM after each dose to track your adherence.\n\n- Biomexa Team`;
     // The approved welcome template is tried first for everyone (it reaches brand-new contacts);
@@ -4703,6 +4778,12 @@ app.post('/api/webhooks/msg91-whatsapp', async (req, res) => {
     const ivfKeyword = reportAsk || /^\s*(check\s*-?\s*in|checkin|progress|my progress|summary)\s*$/i.test(freeText || buttonText || '') || /^\s*hi\s+biomexa\s+ivf/i.test(freeText || '');
     if ((convo && typeof convo.state === 'string' && convo.state.startsWith('ivf_')) || ivfKeyword) {
       if (await ivfCare.handleWhatsAppReply({ phone, convo, buttonText, freeText })) return;
+    }
+    // Gynae Care replies (its medicine buttons, WhatsApp check-ins, CHECKIN / PROGRESS / PERIOD for
+    // patients under a gynaecologist's care). Keywords reach IVF first, then Gynae Care.
+    const gynKeyword = /^\s*(check\s*-?\s*in|checkin|progress|my progress|summary|period|period started( today)?)\s*$/i.test(freeText || buttonText || '') || /^\s*hi\s+biomexa\s+gyn/i.test(freeText || '');
+    if ((convo && typeof convo.state === 'string' && convo.state.startsWith('gyn_')) || gynKeyword) {
+      if (await gynCare.handleWhatsAppReply({ phone, convo, buttonText, freeText })) return;
     }
 
     if (convo && convo.state === 'awaiting_dose_confirm') {
@@ -9167,6 +9248,18 @@ ivfCare.mount(app, {
   analyzeDocument, extractReportResults, ALLOWED_DOCUMENT_TYPES, MAX_FILES_PER_UPLOAD, MAX_DOCUMENT_BASE64_LENGTH,
   adminAuth, bcrypt, normalizePhone, findAccountByPhone, signupLimiter, notifyAdmin,
   disableScheduler: process.env.IVF_SCHEDULER_DISABLED === 'true'
+});
+
+gynCare.mount(app, {
+  auth, doctorAuth, Patient, Doctor, ConversationState,
+  phoneVariants, localDateStr, SITE_URL,
+  WA_NUMBER: String(process.env.BIOMEXA_WA_NUMBER || MSG91_INTEGRATED_NUMBER || '919625339181').replace(/\D/g, ''),
+  sendWhatsAppFree, sendDoseReminderTemplate, sendRiskAlertTemplate, sendDoctorAlertMessage,
+  sendGynUpdateTemplate, sendGynPromoTemplate, get gynPromoTemplateReady() { return !!MSG91_GYN_PROMO_TEMPLATE_NAME; },
+  whatsappWindowOpen, msgSwitch, aiText,
+  analyzeDocument, extractReportResults, ALLOWED_DOCUMENT_TYPES, MAX_FILES_PER_UPLOAD, MAX_DOCUMENT_BASE64_LENGTH,
+  adminAuth, bcrypt, normalizePhone, findAccountByPhone, signupLimiter, notifyAdmin,
+  disableScheduler: process.env.IVF_SCHEDULER_DISABLED === 'true' || process.env.GYN_SCHEDULER_DISABLED === 'true'
 });
 
 // ========== START SERVER ==========

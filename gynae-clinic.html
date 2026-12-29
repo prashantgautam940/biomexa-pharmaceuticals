@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gynae Clinic Portal | Biomexa</title>
+<meta name="description" content="Biomexa Gynae Care for gynaecologists: follow pregnancy, PCOS and gynae patients between visits with WhatsApp check-ins, medicine reminders, AI report reading, Google Meet follow-ups and clinic campaigns.">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/ivf.css">
+<link rel="stylesheet" href="css/ivf-doctor-landing.css">
+<link rel="stylesheet" href="css/gyn.css">
+<link rel="stylesheet" href="css/mobile.css">
+<script>/* remove any old service worker left on this domain */if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.update().catch(function(){});x.unregister()})}).catch(function(){});if(window.caches)caches.keys().then(function(k){k.forEach(function(n){caches.delete(n)})}).catch(function(){})}</script>
+</head>
+<body>
+<nav class="ivf-nav">
+  <a class="ivf-brand" href="index.html"><img src="images/logo-full.png" alt="Biomexa Pharmaceuticals"><span class="tag">Gynae Clinic</span></a>
+  <div class="ivf-nav-links">
+    <a href="index.html" class="hide-sm">Home</a>
+    <a href="gynae-auth.html" class="out-only">Patient? Log in here</a>
+    <a href="#docLogin" class="btn btn-primary btn-sm out-only">Clinic log in</a>
+    <span class="small muted" id="whoami"></span>
+    <button class="btn btn-ghost btn-sm hidden" id="logoutBtn" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<!-- ===== Public landing + log in / register ===== -->
+<div class="wrap wide out-only" id="loginView">
+  <section class="gy-hero">
+    <div>
+      <span class="eyebrow">Biomexa Gynae Care · for gynaecologists</span>
+      <h1>Follow every patient between visits, without extra calls</h1>
+      <p>Pregnancy, PCOS and fertility work-up, and gynae treatment. Your patients check in on WhatsApp, get every medicine, scan and visit reminder automatically, and send reports for an AI reading. You see warning signs the moment they happen.</p>
+      <div class="row"><a class="btn btn-light" href="#register" data-go="join">Register your clinic, free</a><a class="btn btn-ghost" href="#docLogin" data-go="login">Log in</a></div>
+    </div>
+    <div class="gy-hero-card" aria-hidden="true">
+      <div>🚨 <span><b>BP 152/98 at 34 weeks</b><br><small>Alert sent to you and the patient · 2 min ago</small></span></div>
+      <div>📄 <span>Thyroid report uploaded<br><small>AI reading ready · TSH 6.8 high</small></span></div>
+      <div>📣 <span>PCOS camp on Sunday<br><small>Sent to 86 opted-in patients</small></span></div>
+    </div>
+  </section>
+
+  <h2 class="gy-section-title">Everything runs automatically</h2>
+  <div class="gy-feat">
+    <div class="card"><div class="ic">🩺</div><h3>Daily check-ins and alerts</h3><p class="small muted">BP, sugar, bleeding, pain, baby's movements, read from WhatsApp replies in English or Hindi. Pre-eclampsia signs, heavy bleeding and fever alert you at once.</p></div>
+    <div class="card"><div class="ic">🤰</div><h3>Antenatal schedule</h3><p class="small muted">Weeks and due date worked out from LMP. Reminders before the NT scan, anomaly scan, OGTT, Td vaccine and every visit.</p></div>
+    <div class="card"><div class="ic">💊</div><h3>Medicine reminders</h3><p class="small muted">Add a medicine once. Your patient gets a WhatsApp reminder at each time and confirms it. You see adherence.</p></div>
+    <div class="card"><div class="ic">🤖</div><h3>AI engine</h3><p class="small muted">AI reading of uploaded reports with results pulled into a table, a one-tap AI summary of each patient, and AI-drafted clinic messages.</p></div>
+    <div class="card"><div class="ic">🎥</div><h3>Google Meet follow-ups</h3><p class="small muted">Book video, audio or chat follow-ups; both of you get a reminder 15 minutes before.</p></div>
+    <div class="card"><div class="ic">📣</div><h3>Clinic campaigns</h3><p class="small muted">Health camps, new services and tips to opted-in patients on WhatsApp, with monthly tips and check-up recalls sent for you.</p></div>
+  </div>
+
+  <section class="gy-auth" id="docLogin">
+    <div class="ivd-join">
+      <div>
+        <h2 class="gy-section-title" style="margin-top:0">Get your clinic live in 2 minutes</h2>
+        <ol class="ivd-onboard mt">
+          <li><em>1</em><div><b>Register your clinic</b><span>Your name, WhatsApp number, medical registration number, clinic name and city.</span></div></li>
+          <li><em>2</em><div><b>Biomexa verifies it</b><span>Usually within 24 hours. You get a WhatsApp message the moment you're approved.</span></div></li>
+          <li><em>3</em><div><b>Add your patients</b><span>Add them yourself (they're welcomed on WhatsApp), or share your clinic link and accept their requests.</span></div></li>
+        </ol>
+      </div>
+      <div class="ivd-login-wrap">
+        <div class="card ivd-login">
+          <div class="ivd-switch" role="tablist" aria-label="Log in or register">
+            <button type="button" role="tab" id="tabLogin" aria-selected="true" aria-controls="loginForm">Log in</button>
+            <button type="button" role="tab" id="tabJoin" aria-selected="false" aria-controls="joinForm">Register clinic</button>
+          </div>
+          <form id="loginForm" novalidate>
+            <h2>Welcome back</h2>
+            <p class="sub">Log in to your clinic dashboard. <b>Patient?</b> <a href="gynae-auth.html">Log in here →</a></p>
+            <div class="field"><label for="lPhone">WhatsApp number</label><div class="ivd-phone"><span>+91</span><input id="lPhone" type="tel" inputmode="numeric" placeholder="10-digit mobile number" autocomplete="tel" required></div></div>
+            <div class="field"><label for="lPass">Password</label><div class="ivd-pw"><input id="lPass" type="password" autocomplete="current-password" required><button type="button" class="ivd-eye" aria-label="Show password" data-for="lPass">Show</button></div></div>
+            <div id="loginErr" class="notice critical hidden" role="alert"></div>
+            <button class="btn btn-primary" type="submit" id="loginBtn">Log in</button>
+            <p class="ivd-login-foot"><a href="forgot-password.html?role=doctor">Forgot password?</a> · New clinic? <a href="#register" data-go="join">Register in 2 minutes</a></p>
+          </form>
+          <form id="joinForm" class="hidden" novalidate>
+            <h2>Register your clinic</h2>
+            <p class="sub">We verify every clinic before patients can see it.</p>
+            <div class="field"><label for="jName">Your full name</label><input id="jName" type="text" maxlength="80" placeholder="e.g. Anjali Verma" autocomplete="name" required></div>
+            <div class="field"><label for="jPhone">WhatsApp number</label><div class="ivd-phone"><span>+91</span><input id="jPhone" type="tel" inputmode="numeric" placeholder="10-digit mobile number" autocomplete="tel" required></div>
+              <small class="ivd-tip">You log in with this number. Approval and patient alerts come here.</small></div>
+            <div class="field"><label for="jLicense">Medical registration number</label><input id="jLicense" type="text" maxlength="60" placeholder="State medical council / NMC number" required></div>
+            <div class="ivd-two">
+              <div class="field"><label for="jClinic">Clinic name</label><input id="jClinic" type="text" maxlength="120" placeholder="e.g. Verma Women's Clinic" required></div>
+              <div class="field"><label for="jCity">City</label><input id="jCity" type="text" maxlength="80" placeholder="e.g. Noida" autocomplete="address-level2" required></div>
+            </div>
+            <div class="field"><label>Patients you'll follow</label><div class="gy-svc" id="jSvc"></div></div>
+            <div class="field"><label for="jPass">Create a password</label><div class="ivd-pw"><input id="jPass" type="password" minlength="6" autocomplete="new-password" placeholder="At least 6 characters" required><button type="button" class="ivd-eye" aria-label="Show password" data-for="jPass">Show</button></div></div>
+            <details class="ivd-more"><summary>Add email and clinic address (optional)</summary>
+              <div class="field"><label for="jEmail">Email</label><input id="jEmail" type="email" maxlength="120" autocomplete="email"></div>
+              <div class="field"><label for="jAddr">Clinic address</label><input id="jAddr" type="text" maxlength="300"></div>
+            </details>
+            <div id="joinErr" class="notice critical hidden" role="alert"></div>
+            <button class="btn btn-primary" type="submit" id="joinBtn">Submit for approval</button>
+            <p class="ivd-login-foot">Already registered? <a href="#docLogin" data-go="login">Log in</a></p>
+          </form>
+          <div id="joinDone" class="ivd-done hidden" role="status">
+            <div class="ivd-done-icon">✓</div><h2>Request sent</h2>
+            <p>Thanks, Dr. <b id="doneName"></b>. <b id="doneClinic"></b> is waiting for approval by the Biomexa team, usually within 24 hours.</p>
+            <p>We'll message you on WhatsApp at <b id="donePhone"></b> as soon as it's approved. Then log in here with that number and your password.</p>
+            <button type="button" class="btn btn-ghost" data-go="login">Back to log in</button>
+          </div>
+          <div id="pendingNote" class="ivd-done hidden" role="status">
+            <div class="ivd-done-icon wait">⏳</div><h2>Your request is under review</h2>
+            <p id="pendingText">The Biomexa team is verifying your registration. We'll message you on WhatsApp as soon as you're approved.</p>
+            <button type="button" class="btn btn-ghost" data-go="login">Back to log in</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<main class="wrap wide hidden" id="app">
+  <!-- clinic profile (first time, or edit) -->
+  <section class="hidden" id="setupView">
+    <div class="card"><h2 id="setupTitle">Set up your clinic</h2><p class="sub">Patients see this when they choose a clinic.</p>
+      <form id="profForm">
+        <div class="grid grid-2">
+          <div class="field"><label for="pName">Clinic name</label><input id="pName" maxlength="120" required></div>
+          <div class="field"><label for="pCity">City</label><input id="pCity" maxlength="80"></div>
+          <div class="field"><label for="pAddr">Address</label><input id="pAddr" maxlength="300"></div>
+          <div class="field"><label for="pTime">Timings</label><input id="pTime" maxlength="120" placeholder="e.g. Mon–Sat 10 AM–2 PM, 5–8 PM"></div>
+          <div class="field"><label for="pPhone">Clinic phone</label><input id="pPhone" maxlength="20"></div>
+          <div class="field"><label for="pReg">Clinic registration no. (optional)</label><input id="pReg" maxlength="60"></div>
+        </div>
+        <div class="field"><label for="pAbout">About the clinic</label><textarea id="pAbout" rows="2" maxlength="800"></textarea></div>
+        <div class="field"><label>Patients you follow</label><div class="gy-svc" id="pSvc"></div></div>
+        <div class="field"><label for="pMeet">Your Google Meet room (optional)</label><input id="pMeet" placeholder="https://meet.google.com/abc-defg-hij"><small class="muted">Used for follow-ups when you don't paste a new link.</small></div>
+        <label class="check"><input type="checkbox" id="pAccept" checked><span>Accepting new patients</span></label>
+        <h3 class="mt">Automatic messages</h3>
+        <div class="gy-switch"><div><b>Care reminders</b><div class="small muted">Visit reminders the day before and on the day, pregnancy scan and test reminders, and period-due messages.</div></div><label class="gy-toggle"><input type="checkbox" id="aCare" aria-label="Care reminders"><span></span></label></div>
+        <div class="gy-switch"><div><b>Weekly pregnancy message</b><div class="small muted">"You are 24 weeks today" with a tip for that stage.</div></div><label class="gy-toggle"><input type="checkbox" id="aWeek" aria-label="Weekly pregnancy message"><span></span></label></div>
+        <div class="gy-switch"><div><b>Monthly health tip</b><div class="small muted">Early each month, to patients who opted in to tips and offers.</div></div><label class="gy-toggle"><input type="checkbox" id="aTip" aria-label="Monthly health tip"><span></span></label></div>
+        <div class="gy-switch"><div><b>Check-up recall</b><div class="small muted">Six months after care ends, a reminder to come back for a check-up (opted-in patients).</div></div><label class="gy-toggle"><input type="checkbox" id="aRecall" aria-label="Check-up recall"><span></span></label></div>
+        <div class="row mt"><button class="btn btn-primary" type="submit">Save clinic</button><button class="btn btn-ghost hidden" type="button" id="profCancel">Cancel</button></div>
+      </form></div>
+  </section>
+
+  <!-- dashboard -->
+  <section class="hidden" id="dashView">
+    <div class="card">
+      <div class="spread"><div><span class="eyebrow">Gynae Care clinic</span><h2 id="clinicTitle"></h2></div>
+        <div class="row"><button class="btn btn-primary" id="addBtn">+ Add patient</button></div></div>
+      <div id="clinicPending" class="notice watch hidden">Your clinic is waiting for approval by Biomexa, usually within 24 hours. You can set up your profile now; patients can join once it's approved.</div>
+      <div class="gy-invite mt" id="inviteBox"><span>🔗 Clinic link for patients:</span><code id="inviteUrl"></code><button class="btn btn-ghost btn-sm" id="copyInvite">Copy</button><a class="btn btn-ghost btn-sm" id="waInvite" target="_blank" rel="noopener">Share on WhatsApp</a></div>
+    </div>
+    <div class="grid grid-4 mt" id="kpis"></div>
+    <div class="tabs mt" role="tablist">
+      <button class="tab active" data-dtab="patients">Patients</button>
+      <button class="tab" data-dtab="alerts">Alerts <span class="count hidden" id="alertCount"></span></button>
+      <button class="tab" data-dtab="reports">Reports to review <span class="count hidden" id="repCount"></span></button>
+      <button class="tab" data-dtab="campaigns">Campaigns</button>
+      <button class="tab" data-dtab="profile">Clinic profile</button>
+    </div>
+    <div class="dtab card mt" id="dtab-patients">
+      <div class="gy-filters">
+        <input id="fSearch" type="search" placeholder="Search name or number" aria-label="Search patients">
+        <select id="fStatus" aria-label="Status"><option value="all">All statuses</option><option value="pending">Requests</option><option value="active" selected>Active</option><option value="completed">Completed</option></select>
+        <select id="fProg" aria-label="Care type"><option value="">All care types</option></select>
+      </div>
+      <div class="gy-plist" id="plist"></div>
+    </div>
+    <div class="dtab card mt hidden" id="dtab-alerts"><h2>Open alerts</h2><div class="list" id="alertList"></div></div>
+    <div class="dtab card mt hidden" id="dtab-reports"><h2>Reports waiting for your review</h2><div class="list" id="repQueue"></div></div>
+    <div class="dtab hidden" id="dtab-campaigns">
+      <div class="grid grid-2 mt">
+        <div class="card"><h2>New WhatsApp campaign</h2>
+          <p class="sub">Goes only to patients who opted in to tips and offers, and never to anyone who replied STOP.</p>
+          <div id="tplNote" class="notice watch small hidden"></div>
+          <form id="campForm">
+            <div class="field"><label for="cGoal">What is it about? Let AI draft it</label><div class="row"><input id="cGoal" maxlength="400" placeholder="e.g. Free PCOS check-up camp this Sunday 10–1" style="flex:1"><button class="btn btn-ghost btn-sm" type="button" id="draftBtn">✨ Draft</button></div></div>
+            <div class="field"><label for="cTitle">Title</label><input id="cTitle" maxlength="80"></div>
+            <div class="field"><label for="cBody">Message</label><textarea id="cBody" rows="5" maxlength="900" required></textarea></div>
+            <div class="field"><label>Send to</label><div class="gy-svc" id="cProgs"></div>
+              <div class="gy-svc mt"><label><input type="checkbox" name="cStat" value="active" checked>Current patients</label><label><input type="checkbox" name="cStat" value="completed" checked>Past patients</label></div>
+              <p class="small mt" id="reach"></p></div>
+            <div class="field"><label for="cWhen">Send at (leave empty to send now)</label><input id="cWhen" type="datetime-local"></div>
+            <button class="btn btn-primary" type="submit" id="campBtn">Send campaign</button>
+          </form></div>
+        <div class="card"><h2>Preview</h2><div class="gy-preview-wrap"><div class="gy-preview" id="cPreview"></div></div>
+          <p class="small muted mt">Sends go out in small batches between 9 AM and 8 PM. Up to 3 campaigns a week.</p></div>
+      </div>
+      <div class="card mt"><h2>Sent and scheduled</h2><div class="list" id="campList"></div></div>
+    </div>
+    <div class="dtab hidden" id="dtab-profile"></div>
+  </section>
+
+  <!-- patient file -->
+  <section class="hidden" id="detailView">
+    <button class="btn btn-ghost btn-sm" id="backBtn">← All patients</button>
+    <div class="card mt">
+      <div class="spread"><div><span class="eyebrow" id="dProg"></span><h2 id="dName"></h2><p class="sub" id="dMeta"></p></div>
+        <div class="row"><span id="dRisk"></span><button class="btn btn-ghost btn-sm" id="askCheckin">Ask for check-in</button><a class="btn btn-ghost btn-sm" id="dWa" target="_blank" rel="noopener">WhatsApp</a></div></div>
+      <div id="dAccept" class="notice info hidden">This patient asked to join your clinic. <button class="btn btn-primary btn-sm" data-decide="accept">Accept</button> <button class="btn btn-ghost btn-sm" data-decide="decline">Decline</button></div>
+      <div id="dStepper" class="mt"></div>
+    </div>
+    <div class="tabs mt" role="tablist">
+      <button class="tab active" data-ptab="overview">Overview</button>
+      <button class="tab" data-ptab="progress">Progress</button>
+      <button class="tab" data-ptab="logs">Check-ins</button>
+      <button class="tab" data-ptab="meds">Medicines</button>
+      <button class="tab" data-ptab="reports">Reports</button>
+      <button class="tab" data-ptab="consults">Follow-ups</button>
+      <button class="tab" data-ptab="msgs">Messages</button>
+    </div>
+    <div class="ptab" id="ptab-overview">
+      <div class="grid grid-2 mt">
+        <div class="card"><div class="gy-ai-head"><h2>AI summary</h2><button class="btn btn-ghost btn-sm" id="aiBtn">✨ Summarise</button></div><div class="gy-ai" id="aiBox"></div><p class="small muted mt">Made from her check-ins, medicines, alerts and reports. It doesn't diagnose; please check against the record.</p></div>
+        <div class="card" id="dTrack"></div>
+      </div>
+      <div class="card mt"><h2>Care plan</h2>
+        <form id="planForm">
+          <div class="grid grid-3">
+            <div class="field"><label for="plProg">Care type</label><select id="plProg"></select></div>
+            <div class="field"><label for="plStage">Stage</label><select id="plStage"></select></div>
+            <div class="field"><label for="plVisit">Next clinic visit</label><input id="plVisit" type="date"></div>
+            <div class="field ante"><label for="plLmp">LMP</label><input id="plLmp" type="date"></div>
+            <div class="field ante"><label for="plEdd">Due date (overrides LMP)</label><input id="plEdd" type="date"></div>
+            <div class="field cyc"><label for="plPeriod">Last period started</label><input id="plPeriod" type="date"></div>
+            <div class="field cyc"><label for="plCycle">Cycle length (days)</label><input id="plCycle" type="number" min="18" max="90"></div>
+            <div class="field"><label for="plVisitNote">Visit note for the patient</label><input id="plVisitNote" maxlength="200" placeholder="e.g. Come fasting for OGTT"></div>
+            <div class="field"><label for="plCond">Condition</label><input id="plCond" maxlength="300"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="plHigh"><span>High-risk</span></label>
+          <div class="field mt"><label for="plHighWhy">High-risk reason</label><input id="plHighWhy" maxlength="200"></div>
+          <div class="field"><label for="plNotes">Plan shared with the patient</label><textarea id="plNotes" rows="3" maxlength="1500"></textarea></div>
+          <label class="check"><input type="checkbox" id="plNotify" checked><span>Tell the patient on WhatsApp about these changes</span></label>
+          <div class="row mt"><button class="btn btn-primary" type="submit">Save plan</button><button class="btn btn-ghost" type="button" id="closeCare">Mark care completed</button></div>
+        </form></div>
+      <div class="card mt hidden" id="ancCard"><h2>Antenatal checks</h2><p class="sub">Tick what's done. Reminders go out automatically before each one that isn't.</p><div id="ancList"></div></div>
+      <div class="card mt"><h2>Alerts</h2><div class="list" id="dAlerts"></div></div>
+    </div>
+    <div class="ptab hidden" id="ptab-progress"><div class="card mt"><div id="dProgress"></div></div></div>
+    <div class="ptab hidden" id="ptab-logs"><div class="card mt"><h2>Check-ins</h2><div class="table-wrap"><table class="gy-log" id="logTable"></table></div></div></div>
+    <div class="ptab hidden" id="ptab-meds">
+      <div class="card mt"><h2>Add a medicine</h2><p class="sub">She gets a WhatsApp reminder at each time and confirms it.</p>
+        <form id="medForm"><div class="grid grid-3">
+          <div class="field"><label for="mName">Medicine</label><input id="mName" maxlength="100" required placeholder="e.g. Folic acid 5 mg"></div>
+          <div class="field"><label for="mDose">Dose</label><input id="mDose" maxlength="80" placeholder="e.g. 1 tablet"></div>
+          <div class="field"><label for="mRoute">How</label><select id="mRoute"><option value="oral">By mouth</option><option value="injection">Injection</option><option value="vaginal">Vaginal</option><option value="topical">On the skin</option><option value="other">Other</option></select></div>
+          <div class="field"><label for="mTimes">Times (comma-separated)</label><input id="mTimes" placeholder="08:00, 20:00" required></div>
+          <div class="field"><label for="mStart">From</label><input id="mStart" type="date"></div>
+          <div class="field"><label for="mEnd">Until (optional)</label><input id="mEnd" type="date"></div>
+        </div><div class="field"><label for="mInstr">Instructions</label><input id="mInstr" maxlength="300" placeholder="e.g. after food"></div>
+        <button class="btn btn-primary" type="submit">Add medicine</button></form></div>
+      <div class="card mt"><h2>Medicines</h2><div class="list" id="medList"></div></div>
+    </div>
+    <div class="ptab hidden" id="ptab-reports"><div class="card mt"><h2>Reports</h2><div class="list" id="dReports"></div></div></div>
+    <div class="ptab hidden" id="ptab-consults">
+      <div class="card mt"><h2>Book a follow-up</h2>
+        <form id="bookForm"><div class="grid grid-3">
+          <div class="field"><label for="bWhen">Date and time</label><input id="bWhen" type="datetime-local" required></div>
+          <div class="field"><label for="bMode">Mode</label><select id="bMode"><option value="video">Video (Google Meet)</option><option value="audio">Audio (Google Meet)</option><option value="chat">Chat</option></select></div>
+          <div class="field"><label for="bDur">Minutes</label><input id="bDur" type="number" min="5" max="120" value="15"></div>
+        </div>
+        <div class="field" id="bLinkF"><label for="bLink">Google Meet link</label><div class="row"><input id="bLink" placeholder="https://meet.google.com/abc-defg-hij" style="flex:1"><a class="btn btn-ghost btn-sm" href="https://meet.google.com/new" target="_blank" rel="noopener">Create Google Meet</a></div><small class="muted">Leave empty to use your saved Meet room.</small></div>
+        <div class="field"><label for="bReason">Reason</label><input id="bReason" maxlength="600" placeholder="e.g. Review OGTT report"></div>
+        <input type="hidden" id="bId"><button class="btn btn-primary" type="submit">Book and tell the patient</button></form></div>
+      <div class="card mt"><h2>Follow-ups</h2><div class="list" id="dConsults"></div></div>
+    </div>
+    <div class="ptab hidden" id="ptab-msgs"><div class="card mt"><h2>Messages</h2><div class="thread" id="dThread"></div>
+      <form class="composer" id="dMsgForm"><textarea id="dMsgText" maxlength="2000" placeholder="Write to the patient…" aria-label="Message"></textarea><button class="btn btn-primary" type="submit">Send</button></form></div></div>
+  </section>
+</main>
+
+<!-- add patient -->
+<div class="modal-bg hidden" id="addModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+  <div class="modal-head"><b id="addTitle">Add a patient</b><button class="btn btn-ghost btn-sm" data-close-add>Close</button></div>
+  <div class="modal-body" style="padding:16px;max-height:75vh;overflow:auto">
+    <form id="addForm">
+      <div class="grid grid-2">
+        <div class="field"><label for="aName">Name</label><input id="aName" maxlength="80" required></div>
+        <div class="field"><label for="aPhone">WhatsApp number</label><div class="ivd-phone"><span>+91</span><input id="aPhone" type="tel" inputmode="numeric" required></div></div>
+        <div class="field"><label for="aProg">Care type</label><select id="aProg"></select></div>
+        <div class="field"><label for="aAge">Age</label><input id="aAge" type="number" min="12" max="80"></div>
+        <div class="field a-ante"><label for="aLmp">LMP</label><input id="aLmp" type="date"></div>
+        <div class="field a-ante"><label for="aEdd">or due date</label><input id="aEdd" type="date"></div>
+        <div class="field a-cyc hidden"><label for="aPeriod">Last period started</label><input id="aPeriod" type="date"></div>
+        <div class="field a-cyc hidden"><label for="aCycle">Cycle length</label><input id="aCycle" type="number" min="18" max="90"></div>
+        <div class="field"><label for="aVisit">Next visit</label><input id="aVisit" type="date"></div>
+        <div class="field"><label for="aCond">Condition (optional)</label><input id="aCond" maxlength="300"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="aHigh"><span>High-risk</span></label>
+      <label class="check mt"><input type="checkbox" id="aConsent"><span>The patient agreed to be followed up on Biomexa and to get care messages on WhatsApp.</span></label>
+      <div id="addErr" class="notice critical hidden mt" role="alert"></div>
+      <button class="btn btn-primary mt" type="submit" id="addSubmit">Add and welcome on WhatsApp</button>
+      <p class="small muted mt">If she's new to Biomexa, an account is created for her. She sets her password with "Forgot password" on the patient sign-in page.</p>
+    </form>
+  </div></div></div>
+
+<script src="js/ivf-common.js"></script>
+<script src="js/ivf-charts.js"></script>
+<script src="js/gyn-common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('doctorToken');
+let clinic = null, inviteUrl = '', cur = null, msgTimer = null, patients = [];
+const call = (path, opts = {}) => IVF.api(path, { ...opts, token }).catch(err => { if (err.status === 401 || err.code === 'not_approved') logout(err.message); throw err; });
+const views = ['setupView', 'dashView', 'detailView'];
+function show(v) {
+  const out = v === 'loginView';
+  document.querySelectorAll('.out-only').forEach(el => el.classList.toggle('hidden', !out));
+  $('app').classList.toggle('hidden', out);
+  views.forEach(x => { if (x === 'setupView' && $('setupView').parentElement.id === 'dtab-profile') return; $(x).classList.toggle('hidden', x !== v); });
+  window.scrollTo(0, 0);
+}
+function logout(msg) {
+  localStorage.removeItem('doctorToken'); localStorage.removeItem('doctorProfile'); token = null; clearInterval(msgTimer);
+  $('logoutBtn').classList.add('hidden'); $('whoami').textContent = ''; show('loginView');
+  if (typeof msg === 'string' && msg) { $('loginErr').textContent = msg; $('loginErr').classList.remove('hidden'); }
+}
+const svcHtml = (name, sel) => Object.values(GYN.meta.programs).map(p => `<label><input type="checkbox" name="${name}" value="${p.key}" ${!sel || sel.includes(p.key) ? 'checked' : ''}>${IVF.esc(p.short)}</label>`).join('');
+const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
+
+// ---------- log in / register ----------
+const phoneOf = raw => { const d = String(raw || '').replace(/\D/g, ''); return d.length >= 10 ? '+91' + d.slice(-10) : ''; };
+function authPane(which) {
+  const join = which === 'join' || which === 'done';
+  $('tabLogin').setAttribute('aria-selected', String(!join)); $('tabJoin').setAttribute('aria-selected', String(join));
+  const pane = { login: 'loginForm', join: 'joinForm', done: 'joinDone', pending: 'pendingNote' }[which] || 'loginForm';
+  ['loginForm', 'joinForm', 'joinDone', 'pendingNote'].forEach(id => $(id).classList.toggle('hidden', id !== pane));
+}
+$('tabLogin').onclick = () => authPane('login'); $('tabJoin').onclick = () => authPane('join');
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'); if (go) { e.preventDefault(); authPane(go.dataset.go); $('docLogin').scrollIntoView({ behavior: 'smooth' }); }
+  const eye = e.target.closest('.ivd-eye'); if (eye) { const i = $(eye.dataset.for); const s = i.type === 'password'; i.type = s ? 'text' : 'password'; eye.textContent = s ? 'Hide' : 'Show'; }
+});
+if (location.hash === '#register') setTimeout(() => { authPane('join'); $('docLogin').scrollIntoView(); }, 50);
+const fail = (box, msg) => { $(box).textContent = msg; $(box).classList.remove('hidden'); };
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('loginErr').classList.add('hidden');
+  const phone = phoneOf($('lPhone').value);
+  if (!phone) return fail('loginErr', 'Please enter your 10-digit WhatsApp number.');
+  if (!$('lPass').value) return fail('loginErr', 'Please enter your password.');
+  $('loginBtn').disabled = true; $('loginBtn').textContent = 'Logging in…';
+  try {
+    const r = await IVF.api('/api/doctors/login', { method: 'POST', body: { phone, password: $('lPass').value } });
+    token = r.token; localStorage.setItem('doctorToken', r.token); localStorage.setItem('doctorProfile', JSON.stringify(r.doctor)); start();
+  } catch (err) { if (err.code === 'not_approved') { $('pendingText').textContent = err.message; authPane('pending'); } else fail('loginErr', err.message); }
+  finally { $('loginBtn').disabled = false; $('loginBtn').textContent = 'Log in'; }
+});
+$('joinForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('joinErr').classList.add('hidden');
+  const v = id => $(id).value.trim(), phone = phoneOf(v('jPhone'));
+  if (!v('jName')) return fail('joinErr', 'Please enter your full name.');
+  if (!phone) return fail('joinErr', 'Please enter your 10-digit WhatsApp number.');
+  if (!v('jLicense')) return fail('joinErr', 'Please enter your medical registration number.');
+  if (!v('jClinic') || !v('jCity')) return fail('joinErr', 'Please enter your clinic name and city.');
+  if ($('jPass').value.length < 6) return fail('joinErr', 'Please create a password of at least 6 characters.');
+  $('joinBtn').disabled = true; $('joinBtn').textContent = 'Submitting…';
+  try {
+    await IVF.api('/api/gyn/clinic-signup', { method: 'POST', body: { doctorName: v('jName'), phone, licenseNumber: v('jLicense'), clinicName: v('jClinic'), city: v('jCity'), password: $('jPass').value, email: v('jEmail'), address: v('jAddr'), services: checked('jsvc') } });
+    $('doneName').textContent = v('jName').replace(/^dr\.?\s+/i, ''); $('doneClinic').textContent = v('jClinic'); $('donePhone').textContent = phone;
+    $('lPhone').value = phone.slice(-10); $('joinForm').reset(); $('jSvc').innerHTML = svcHtml('jsvc'); authPane('done');
+  } catch (err) { fail('joinErr', err.message); if (err.code === 'exists') $('lPhone').value = phone.slice(-10); }
+  finally { $('joinBtn').disabled = false; $('joinBtn').textContent = 'Submit for approval'; }
+});
+
+async function start() {
+  await GYN.loadMeta().catch(() => null);
+  if (GYN.meta) $('jSvc').innerHTML = svcHtml('jsvc');
+  if (!token) return show('loginView');
+  try {
+    const p = await call('/api/gyn/clinic/profile');
+    $('whoami').textContent = 'Dr. ' + String(p.doctor?.name || '').replace(/^dr\.?\s+/i, ''); $('logoutBtn').classList.remove('hidden');
+    clinic = p.clinic; inviteUrl = p.inviteUrl;
+    if (!clinic) return showSetup(false);
+    openDash();
+  } catch (err) { if (token) { show('dashView'); $('kpis').innerHTML = `<div class="notice critical" style="grid-column:1/-1">${IVF.esc(err.message)} <button class="btn btn-primary btn-sm" onclick="start()">Try again</button></div>`; } }
+}
+
+// ---------- clinic profile ----------
+function fillProfile() {
+  const c = clinic || {}, a = c.automations || {};
+  $('pName').value = c.clinicName || ''; $('pCity').value = c.city || ''; $('pAddr').value = c.address || ''; $('pTime').value = c.timings || '';
+  $('pPhone').value = c.phone || ''; $('pReg').value = c.registrationNumber || ''; $('pAbout').value = c.about || ''; $('pMeet').value = c.meetLink || '';
+  $('pAccept').checked = c.acceptingPatients !== false; $('pSvc').innerHTML = svcHtml('psvc', c.services);
+  $('aCare').checked = a.careReminders !== false; $('aWeek').checked = a.weeklyUpdate !== false; $('aTip').checked = a.monthlyTip !== false; $('aRecall').checked = a.recall !== false;
+}
+function showSetup(editing) {
+  fillProfile(); $('setupTitle').textContent = editing ? 'Clinic profile' : 'Set up your clinic';
+  $('profCancel').classList.toggle('hidden', !editing);
+  if (editing) { $('dtab-profile').appendChild($('setupView')); $('setupView').classList.remove('hidden'); }
+  else show('setupView');
+}
+$('profCancel').onclick = () => fillProfile();
+$('profForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    const r = await call('/api/gyn/clinic/profile', { method: 'PUT', body: { clinicName: $('pName').value, city: $('pCity').value, address: $('pAddr').value, timings: $('pTime').value, clinicPhone: $('pPhone').value,
+      registrationNumber: $('pReg').value, about: $('pAbout').value, meetLink: $('pMeet').value, acceptingPatients: $('pAccept').checked, services: checked('psvc'),
+      automations: { careReminders: $('aCare').checked, weeklyUpdate: $('aWeek').checked, monthlyTip: $('aTip').checked, recall: $('aRecall').checked } } });
+    IVF.toast(r.message); const wasNew = !clinic; clinic = r.clinic;
+    if (wasNew) { const p = await call('/api/gyn/clinic/profile'); inviteUrl = p.inviteUrl; openDash(); } else $('clinicTitle').textContent = clinic.clinicName + (clinic.city ? ' · ' + clinic.city : '');
+  } catch (err) { IVF.toast(err.message, true); }
+});
+
+// ---------- dashboard ----------
+function openDash() {
+  show('dashView');
+  $('clinicTitle').textContent = clinic.clinicName + (clinic.city ? ' · ' + clinic.city : '');
+  $('clinicPending').classList.toggle('hidden', clinic.status === 'approved');
+  if (clinic.status === 'rejected') { $('clinicPending').className = 'notice critical'; $('clinicPending').textContent = `Biomexa could not approve this clinic${clinic.reviewNote ? ': ' + clinic.reviewNote : ''}. Reply to our WhatsApp message if you think this is a mistake.`; }
+  $('inviteUrl').textContent = inviteUrl || '';
+  $('waInvite').href = 'https://wa.me/?text=' + encodeURIComponent(`Join ${clinic.clinicName} on Biomexa Gynae Care for reminders, check-ins and reports between visits: ${inviteUrl}`);
+  $('fProg').innerHTML = '<option value="">All care types</option>' + Object.values(GYN.meta.programs).map(p => `<option value="${p.key}">${IVF.esc(p.short)}</option>`).join('');
+  $('aProg').innerHTML = $('plProg').innerHTML = Object.values(GYN.meta.programs).map(p => `<option value="${p.key}">${IVF.esc(p.label)}</option>`).join('');
+  $('cProgs').innerHTML = svcHtml('cprog');
+  showSetup(true);
+  loadDash();
+}
+$('copyInvite').onclick = () => navigator.clipboard.writeText(inviteUrl).then(() => IVF.toast('Link copied.')).catch(() => IVF.toast(inviteUrl));
+async function loadDash() {
+  const o = await call('/api/gyn/clinic/overview').catch(err => { IVF.toast(err.message, true); return null; });
+  if (o) {
+    const k = (v, l, tab, alert) => `<div class="kpi ${alert ? 'alert' : ''} ${tab ? 'clickable' : ''}" ${tab ? `data-kt="${tab}"` : ''}><div class="v">${v}</div><div class="l">${l}</div></div>`;
+    $('kpis').innerHTML = k(o.active, `Active patients · ${o.byProgram.antenatal} pregnant`, 'patients') + k(`${o.checkedInToday}/${o.active}`, 'Checked in today') + k(o.openAlerts, 'Open alerts', 'alerts', o.openAlerts > 0)
+      + k(o.reportsAwaiting, 'Reports to review', 'reports', false) + k(o.pending, 'Join requests', 'requests', o.pending > 0) + k(o.consultRequests, 'Follow-up requests') + k(o.visitsToday, 'Visits today') + k(o.marketingReach, 'Opted in to clinic news', 'campaigns');
+    $('alertCount').textContent = o.openAlerts; $('alertCount').classList.toggle('hidden', !o.openAlerts);
+    $('repCount').textContent = o.reportsAwaiting; $('repCount').classList.toggle('hidden', !o.reportsAwaiting);
+    if (o.pending && $('fStatus').value === 'active') $('fStatus').value = 'all';
+  }
+  loadPatients();
+}
+$('kpis').addEventListener('click', e => { const k = e.target.closest('[data-kt]'); if (!k) return; if (k.dataset.kt === 'requests') { $('fStatus').value = 'pending'; dtab('patients'); loadPatients(); } else dtab(k.dataset.kt); });
+async function loadPatients() {
+  patients = await call(`/api/gyn/clinic/patients?status=${$('fStatus').value}${$('fProg').value ? '&program=' + $('fProg').value : ''}`).catch(() => []);
+  renderPatients();
+}
+function renderPatients() {
+  const q = $('fSearch').value.trim().toLowerCase();
+  const list = patients.filter(p => !q || `${p.patientName} ${p.patientPhone}`.toLowerCase().includes(q));
+  $('plist').innerHTML = list.length ? list.map(p => `<button class="gy-prow ${p.openAlerts ? 'alert' : ''}" data-open="${p._id}">
+    <div><div class="nm">${IVF.esc(p.patientName || p.patientPhone)}</div><div class="small muted">${IVF.esc(p.programLabel)} · ${IVF.esc(p.stageLabel)}${p.pregnancy?.label ? ' · ' + p.pregnancy.label : ''}${p.nextVisitDate ? ' · visit ' + GYN.dayLabel(p.nextVisitDate) : ''} · last check-in ${IVF.ago(p.lastCheckInAt)}</div></div>
+    <div class="tags">${p.status === 'pending' ? '<span class="badge b-rose">Join request</span>' : ''}${p.highRisk ? '<span class="badge b-high">High-risk</span>' : ''}${p.openAlerts ? `<span class="badge b-critical">${p.openAlerts} alert${p.openAlerts > 1 ? 's' : ''}</span>` : ''}${p.reportsAwaiting ? `<span class="badge b-watch">📄 ${p.reportsAwaiting}</span>` : ''}${p.unreadMessages ? `<span class="badge b-navy">💬 ${p.unreadMessages}</span>` : ''}${IVF.sevBadge(p.riskLevel)}</div></button>`).join('')
+    : `<div class="empty">No patients here yet. Tap <b>+ Add patient</b>, or share your clinic link.</div>`;
+}
+$('fSearch').addEventListener('input', renderPatients); $('fStatus').addEventListener('change', loadPatients); $('fProg').addEventListener('change', loadPatients);
+$('plist').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openPatient(b.dataset.open); });
+function dtab(name) {
+  document.querySelectorAll('[data-dtab]').forEach(t => t.classList.toggle('active', t.dataset.dtab === name));
+  document.querySelectorAll('.dtab').forEach(d => d.classList.toggle('hidden', d.id !== 'dtab-' + name));
+  ({ alerts: loadAlerts, reports: loadRepQueue, campaigns: loadCampaigns, patients: loadPatients }[name] || (() => {}))();
+}
+document.querySelectorAll('[data-dtab]').forEach(t => t.addEventListener('click', () => dtab(t.dataset.dtab)));
+async function loadAlerts() {
+  const list = await call('/api/gyn/clinic/alerts').catch(() => []);
+  $('alertList').innerHTML = list.length ? list.map(a => `<div class="item ${a.severity === 'critical' ? 'critical' : 'flagged'}"><div class="spread"><div><div class="title">${IVF.sevBadge(a.severity)} ${IVF.esc(a.patientName || a.patientPhone)}</div><div class="small">${IVF.esc(a.reasons.join('; '))}</div><div class="small muted">${IVF.ago(a.createdAt)}</div></div>
+    <div class="row"><button class="btn btn-ghost btn-sm" data-open="${a.episodeId}">Open</button><button class="btn btn-primary btn-sm" data-ack="${a._id}">Seen</button></div></div></div>`).join('') : '<div class="empty small">No open alerts. 🎉</div>';
+}
+$('alertList').addEventListener('click', async e => {
+  const o = e.target.closest('[data-open]'); if (o) return openPatient(o.dataset.open);
+  const a = e.target.closest('[data-ack]'); if (a) { await call(`/api/gyn/clinic/alerts/${a.dataset.ack}/ack`, { method: 'PATCH' }).catch(err => IVF.toast(err.message, true)); loadAlerts(); loadDash(); }
+});
+async function loadRepQueue() {
+  const list = await call('/api/gyn/clinic/reports').catch(() => []);
+  const names = Object.fromEntries(patients.map(p => [p._id, p.patientName]));
+  $('repQueue').innerHTML = list.length ? list.map(r => `<div class="item"><div class="spread"><div><div class="title">${IVF.esc(r.title)}</div><div class="small muted">${IVF.esc(names[r.episodeId] || r.patientPhone)} · ${IVF.ago(r.uploadedAt)}${r.results?.length ? ` · ${r.results.length} results read by AI` : ''}</div></div><button class="btn btn-primary btn-sm" data-open="${r.episodeId}" data-goto="reports">Review</button></div></div>`).join('') : '<div class="empty small">Nothing to review.</div>';
+}
+$('repQueue').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) openPatient(o.dataset.open, 'reports'); });
+
+// ---------- campaigns ----------
+async function loadCampaigns() {
+  const r = await call('/api/gyn/clinic/campaigns').catch(err => { IVF.toast(err.message, true); return null; }); if (!r) return;
+  $('tplNote').classList.toggle('hidden', r.templateReady);
+  $('tplNote').textContent = 'Campaigns reach patients who messaged Biomexa on WhatsApp in the last 24 hours. Others are counted as "not reachable" until the Biomexa team sets up the clinic offers template.';
+  updateReach();
+  $('campList').innerHTML = r.campaigns.length ? r.campaigns.map(c => `<div class="gy-camp"><div><div class="title"><b>${IVF.esc(c.title || 'Campaign')}</b> ${c.kind !== 'campaign' ? `<span class="badge b-neutral">${c.kind === 'tip' ? 'Automatic tip' : 'Recall'}</span>` : ''}</div>
+    <div class="body">${IVF.esc(c.body)}</div><div class="gy-counts"><span>${c.status === 'scheduled' ? '🕒 ' + IVF.fmtDateTime(c.scheduledAt) : c.status === 'sending' ? '⏳ Sending…' : c.status === 'cancelled' ? 'Cancelled' : '✓ Sent ' + IVF.fmtDateTime(c.finishedAt)}</span>
+    ${c.counts?.total ? `<span>👥 ${c.counts.total}</span><span>✅ ${c.counts.sent} sent</span>${c.counts.skipped ? `<span>⏸ ${c.counts.skipped} not reachable</span>` : ''}${c.counts.failed ? `<span>⚠ ${c.counts.failed} failed</span>` : ''}` : ''}</div></div>
+    <div>${c.status === 'scheduled' ? `<button class="btn btn-ghost btn-sm" data-cancel="${c._id}">Cancel</button>` : ''}</div></div>`).join('') : '<div class="empty small">No campaigns yet.</div>';
+}
+$('campList').addEventListener('click', async e => { const b = e.target.closest('[data-cancel]'); if (!b) return; try { await call(`/api/gyn/clinic/campaigns/${b.dataset.cancel}/cancel`, { method: 'POST' }); loadCampaigns(); } catch (err) { IVF.toast(err.message, true); } });
+let reachT;
+async function updateReach() {
+  clearTimeout(reachT);
+  reachT = setTimeout(async () => { const r = await call('/api/gyn/clinic/campaigns/audience', { method: 'POST', body: { programs: checked('cprog'), statuses: checked('cStat') } }).catch(() => null); if (r) $('reach').innerHTML = `<b>${r.count}</b> patient${r.count === 1 ? '' : 's'} will get this (opted in, not stopped).`; }, 250);
+}
+document.addEventListener('change', e => { if (e.target.name === 'cprog' || e.target.name === 'cStat') updateReach(); });
+function preview() { $('cPreview').textContent = `📣 ${clinic?.clinicName || 'Your clinic'}\n\nHi Priya,\n${$('cTitle').value ? $('cTitle').value + '\n' : ''}${$('cBody').value || 'Your message appears here.'}\n\nReply STOP if you don't want clinic updates.`; }
+['cTitle', 'cBody'].forEach(id => $(id).addEventListener('input', preview)); preview();
+$('draftBtn').onclick = async () => {
+  $('draftBtn').disabled = true; $('draftBtn').textContent = 'Drafting…';
+  try { const r = await call('/api/gyn/clinic/campaigns/draft', { method: 'POST', body: { goal: $('cGoal').value } }); $('cTitle').value = r.title || ''; $('cBody').value = r.body || ''; preview(); if (r.source !== 'ai') IVF.toast('AI is busy; here is a simple draft to edit.'); }
+  catch (err) { IVF.toast(err.message, true); } finally { $('draftBtn').disabled = false; $('draftBtn').textContent = '✨ Draft'; }
+};
+$('campForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!confirm(`Send this to ${$('reach').textContent.match(/\d+/)?.[0] || 'your'} patients on WhatsApp?`)) return;
+  $('campBtn').disabled = true;
+  try { const r = await call('/api/gyn/clinic/campaigns', { method: 'POST', body: { title: $('cTitle').value, body: $('cBody').value, programs: checked('cprog'), statuses: checked('cStat'), scheduledAt: $('cWhen').value ? new Date($('cWhen').value).toISOString() : '' } }); IVF.toast(r.message); $('campForm').reset(); $('cProgs').innerHTML = svcHtml('cprog'); preview(); loadCampaigns(); }
+  catch (err) { IVF.toast(err.message, true); } finally { $('campBtn').disabled = false; }
+});
+
+// ---------- add patient ----------
+const addOpen = v => $('addModal').classList.toggle('hidden', !v);
+$('addBtn').onclick = () => { $('addForm').reset(); $('addErr').classList.add('hidden'); syncAdd(); addOpen(true); };
+document.querySelectorAll('[data-close-add]').forEach(b => b.onclick = () => addOpen(false));
+$('addModal').addEventListener('click', e => { if (e.target === $('addModal')) addOpen(false); });
+function syncAdd() { const p = $('aProg').value; document.querySelectorAll('.a-ante').forEach(x => x.classList.toggle('hidden', p !== 'antenatal')); document.querySelectorAll('.a-cyc').forEach(x => x.classList.toggle('hidden', p !== 'pcos')); }
+$('aProg').addEventListener('change', syncAdd);
+$('addForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('addErr').classList.add('hidden');
+  const phone = phoneOf($('aPhone').value); if (!phone) return fail('addErr', 'Please enter a valid 10-digit WhatsApp number.');
+  if (!$('aConsent').checked) return fail('addErr', 'Please confirm the patient agreed.');
+  $('addSubmit').disabled = true;
+  try {
+    const r = await call('/api/gyn/clinic/patients', { method: 'POST', body: { name: $('aName').value, phone, program: $('aProg').value, age: $('aAge').value, lmpDate: $('aLmp').value, eddDate: $('aEdd').value, lastPeriodStart: $('aPeriod').value, cycleLengthDays: $('aCycle').value, nextVisitDate: $('aVisit').value, condition: $('aCond').value, highRisk: $('aHigh').checked, consent: true } });
+    IVF.toast(r.message); addOpen(false); loadDash(); openPatient(r.episode._id);
+  } catch (err) { fail('addErr', err.message); } finally { $('addSubmit').disabled = false; }
+});
+
+// ---------- patient file ----------
+async function openPatient(id, tab = 'overview') {
+  try { cur = await call('/api/gyn/clinic/patients/' + id); } catch (err) { return IVF.toast(err.message, true); }
+  show('detailView'); renderDetail(); ptab(tab);
+}
+$('backBtn').onclick = () => { clearInterval(msgTimer); show('dashView'); loadDash(); };
+function renderDetail() {
+  const ep = cur.episode;
+  $('dProg').textContent = GYN.programLabel(ep.program) + (ep.highRisk ? ' · HIGH-RISK' : '');
+  $('dName').textContent = ep.patientName || ep.patientPhone;
+  $('dMeta').textContent = [ep.patientPhone, ep.age ? ep.age + ' yrs' : '', cur.pregnancy?.label ? `${cur.pregnancy.label}, due ${GYN.dayLabel(cur.pregnancy.edd)}` : '', ep.condition, `joined ${IVF.fmtDate(ep.createdAt)}`, `last check-in ${IVF.ago(ep.lastCheckInAt)}`].filter(Boolean).join(' · ');
+  $('dRisk').innerHTML = IVF.sevBadge(ep.riskLevel);
+  $('dWa').href = 'https://wa.me/' + ep.patientPhone.replace(/\D/g, '');
+  $('dAccept').classList.toggle('hidden', ep.status !== 'pending');
+  $('dStepper').innerHTML = GYN.stepperHtml(ep.program, ep.stage);
+  $('aiBox').textContent = ep.aiSummary?.text ? ep.aiSummary.text + `\n\n— ${ep.aiSummary.source === 'ai' ? 'AI' : 'Auto'} summary, ${IVF.fmtDateTime(ep.aiSummary.at)}` : 'Tap Summarise for a quick overview of how she has been doing.';
+  // track card
+  $('dTrack').innerHTML = ep.program === 'antenatal' ? `<h2>Pregnancy</h2>${GYN.pregnancyHtml(cur.pregnancy) || '<div class="empty small">Add LMP or due date in the care plan.</div>'}`
+    : `<h2>${ep.program === 'pcos' ? 'Cycle' : 'Care'}</h2><div class="kv"><div><span class="muted">Stage</span><b>${IVF.esc(GYN.stageLabel(ep.program, ep.stage))}</b></div><div><span class="muted">Last period</span><b>${ep.lastPeriodStart ? GYN.dayLabel(ep.lastPeriodStart) : '—'}</b></div>${cur.nextPeriod ? `<div><span class="muted">Next expected</span><b>${GYN.dayLabel(cur.nextPeriod)}</b></div>` : ''}<div><span class="muted">Next visit</span><b>${ep.nextVisitDate ? GYN.dayLabel(ep.nextVisitDate) : '—'}</b></div><div><span class="muted">Clinic news</span><b>${ep.marketingOptIn ? 'Opted in' : 'Not opted in'}</b></div></div>`;
+  // plan form
+  $('plProg').value = ep.program; fillStages(); $('plStage').value = ep.stage;
+  $('plVisit').value = ep.nextVisitDate || ''; $('plLmp').value = ep.lmpDate || ''; $('plEdd').value = ep.eddDate || ''; $('plPeriod').value = ep.lastPeriodStart || ''; $('plCycle').value = ep.cycleLengthDays || '';
+  $('plVisitNote').value = ep.nextVisitNote || ''; $('plCond').value = ep.condition || ''; $('plHigh').checked = !!ep.highRisk; $('plHighWhy').value = ep.highRiskReason || ''; $('plNotes').value = ep.planNotes || '';
+  syncPlan();
+  $('ancCard').classList.toggle('hidden', ep.program !== 'antenatal');
+  $('ancList').innerHTML = GYN.ancHtml(cur.anc, { editable: true });
+  $('dAlerts').innerHTML = cur.alerts.length ? cur.alerts.map(a => `<div class="item ${a.acknowledged ? '' : a.severity === 'critical' ? 'critical' : 'flagged'}"><div class="spread"><div>${IVF.sevBadge(a.severity)} <span class="small">${IVF.esc(a.reasons.join('; '))}</span><div class="small muted">${IVF.fmtDateTime(a.createdAt)}${a.acknowledged ? ' · seen' : ''}</div></div>${a.acknowledged ? '' : `<button class="btn btn-ghost btn-sm" data-ack="${a._id}">Seen</button>`}</div></div>`).join('') : '<div class="empty small">No alerts.</div>';
+  renderLogs(); renderMeds(); renderReports(); renderConsults();
+}
+function fillStages() { $('plStage').innerHTML = GYN.meta.programs[$('plProg').value].stages.map(s => `<option value="${s.key}">${IVF.esc(s.label)}</option>`).join(''); }
+function syncPlan() { const p = $('plProg').value; document.querySelectorAll('#planForm .ante').forEach(x => x.classList.toggle('hidden', p !== 'antenatal')); document.querySelectorAll('#planForm .cyc').forEach(x => x.classList.toggle('hidden', p === 'antenatal')); }
+$('plProg').addEventListener('change', () => { fillStages(); syncPlan(); });
+async function savePlan(extra = {}) {
+  const r = await call('/api/gyn/clinic/patients/' + cur.episode._id, { method: 'PATCH', body: { program: $('plProg').value, stage: $('plStage').value, nextVisitDate: $('plVisit').value, lmpDate: $('plLmp').value, eddDate: $('plEdd').value,
+    lastPeriodStart: $('plPeriod').value, cycleLengthDays: $('plCycle').value, nextVisitNote: $('plVisitNote').value, condition: $('plCond').value, highRisk: $('plHigh').checked, highRiskReason: $('plHighWhy').value, planNotes: $('plNotes').value, notify: $('plNotify').checked, ...extra } });
+  IVF.toast(r.message); await openPatient(cur.episode._id);
+}
+$('planForm').addEventListener('submit', e => { e.preventDefault(); savePlan().catch(err => IVF.toast(err.message, true)); });
+$('closeCare').onclick = () => { if (confirm('Mark this patient\'s care as completed? Reminders stop.')) savePlan({ stage: 'closed' }).catch(err => IVF.toast(err.message, true)); };
+$('ancList').addEventListener('change', async e => {
+  if (!e.target.dataset.anc) return;
+  const done = [...$('ancList').querySelectorAll('[data-anc]:checked')].map(i => i.dataset.anc);
+  try { await call('/api/gyn/clinic/patients/' + cur.episode._id, { method: 'PATCH', body: { ancDone: done, notify: false } }); IVF.toast('Saved.'); cur = await call('/api/gyn/clinic/patients/' + cur.episode._id); $('ancList').innerHTML = GYN.ancHtml(cur.anc, { editable: true }); } catch (err) { IVF.toast(err.message, true); }
+});
+$('dAccept').addEventListener('click', async e => { const b = e.target.closest('[data-decide]'); if (!b) return; try { const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/${b.dataset.decide}`, { method: 'POST' }); IVF.toast(r.message); if (b.dataset.decide === 'decline') { show('dashView'); loadDash(); } else openPatient(cur.episode._id); } catch (err) { IVF.toast(err.message, true); } });
+$('dAlerts').addEventListener('click', async e => { const a = e.target.closest('[data-ack]'); if (!a) return; await call(`/api/gyn/clinic/alerts/${a.dataset.ack}/ack`, { method: 'PATCH' }).catch(err => IVF.toast(err.message, true)); openPatient(cur.episode._id); });
+$('aiBtn').onclick = async () => {
+  $('aiBtn').disabled = true; $('aiBtn').textContent = 'Summarising…'; $('aiBox').textContent = 'Reading her record…';
+  try { const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/ai-summary`, { method: 'POST' }); $('aiBox').textContent = r.summary + `\n\n— ${r.source === 'ai' ? 'AI' : 'Auto'} summary, just now`; }
+  catch (err) { $('aiBox').textContent = err.message; } finally { $('aiBtn').disabled = false; $('aiBtn').textContent = '✨ Summarise'; }
+};
+$('askCheckin').onclick = async () => { try { const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/checkin-request`, { method: 'POST' }); IVF.toast(r.message); } catch (err) { IVF.toast(err.message, true); } };
+
+function ptab(name) {
+  document.querySelectorAll('[data-ptab]').forEach(t => t.classList.toggle('active', t.dataset.ptab === name));
+  document.querySelectorAll('#detailView .ptab').forEach(d => d.classList.toggle('hidden', d.id !== 'ptab-' + name));
+  clearInterval(msgTimer);
+  if (name === 'progress') loadDProgress();
+  if (name === 'msgs') { loadDMsgs(); msgTimer = setInterval(loadDMsgs, 15000); }
+}
+document.querySelectorAll('[data-ptab]').forEach(t => t.addEventListener('click', () => ptab(t.dataset.ptab)));
+async function loadDProgress() {
+  $('dProgress').innerHTML = '<p class="muted">Loading…</p>';
+  try { GYN.renderProgress($('dProgress'), await call(`/api/gyn/clinic/patients/${cur.episode._id}/progress`), { audience: 'doctor', program: cur.episode.program }); } catch (err) { $('dProgress').innerHTML = `<div class="notice critical">${IVF.esc(err.message)}</div>`; }
+}
+function renderLogs() {
+  const L = cur.logs, v = (x, k) => x.vitals?.[k] ?? '', s = (x, k) => x.symptoms?.[k];
+  const sym = x => { const y = x.symptoms || {}; return [y.bleeding && y.bleeding !== 'none' && 'bleeding ' + y.bleeding, y.fetalMovement && 'baby ' + y.fetalMovement, y.swelling && y.swelling !== 'none' && 'swelling ' + y.swelling.replace('_', '/'), y.headache && 'headache', y.visionBlur && 'blurred vision', y.leakingFluid && 'leaking fluid', y.nausea && y.nausea !== 'none' && y.nausea, y.discharge && y.discharge !== 'none' && 'discharge ' + y.discharge, y.urineBurning && 'burning urine', y.hotFlushes && 'hot flushes', y.periodToday && 'period started', y.breathlessness && 'breathless', y.mood && 'mood ' + y.mood.replace('_', ' ')].filter(Boolean).join(', '); };
+  $('logTable').innerHTML = L.length ? `<thead><tr><th>Date</th><th>Weight</th><th>BP</th><th>Sugar F / PP</th><th>Temp</th><th>Pain</th><th>Symptoms</th><th>Flags</th></tr></thead><tbody>${L.map(x => `<tr class="${x.flags?.length ? 'flagged' : ''}"><td>${GYN.dayLabel(x.logDate)}<div class="small muted">${x.source === 'whatsapp' ? 'WhatsApp' : 'Portal'}</div></td><td>${v(x, 'weightKg')}</td><td>${v(x, 'bpSystolic') ? v(x, 'bpSystolic') + '/' + v(x, 'bpDiastolic') : ''}</td><td>${[v(x, 'sugarFasting'), v(x, 'sugarPostMeal')].filter(Boolean).join(' / ')}</td><td>${v(x, 'temperatureF')}</td><td>${s(x, 'painScore') ?? ''}</td><td>${IVF.esc(sym(x))}${x.notes ? `<div class="small muted">${IVF.esc(x.notes)}</div>` : ''}</td><td>${IVF.esc((x.flags || []).map(f => f.message).join('; '))}</td></tr>`).join('')}</tbody>` : '<tbody><tr><td class="empty">No check-ins yet. Tap "Ask for check-in" to send her a WhatsApp prompt.</td></tr></tbody>';
+}
+function renderMeds() {
+  $('medList').innerHTML = cur.medications.length ? cur.medications.map(m => {
+    const ds = cur.doses.filter(d => d.medicationId === m._id && new Date(d.scheduledAt) <= new Date()), t = ds.filter(d => d.status === 'taken').length;
+    return `<div class="item"><div class="spread"><div><div class="title">${IVF.esc(m.name)} ${m.active ? '' : '<span class="badge b-neutral">Stopped</span>'}</div><div class="small muted">${IVF.esc(m.dosage || '')} · ${m.route} · ${m.times.join(', ')} · from ${GYN.dayLabel(m.startDate)}${m.endDate ? ' to ' + GYN.dayLabel(m.endDate) : ''}${m.instructions ? ' · ' + IVF.esc(m.instructions) : ''}</div>${ds.length ? `<div class="small">Last 14 days: ${t} of ${ds.length} doses taken</div>` : ''}</div>${m.active ? `<button class="btn btn-ghost btn-sm" data-stop="${m._id}">Stop</button>` : ''}</div></div>`;
+  }).join('') : '<div class="empty small">No medicines yet.</div>';
+}
+$('medList').addEventListener('click', async e => { const b = e.target.closest('[data-stop]'); if (!b || !confirm('Stop this medicine and its reminders?')) return; try { await call(`/api/gyn/clinic/patients/${cur.episode._id}/medications/${b.dataset.stop}`, { method: 'DELETE' }); openPatient(cur.episode._id, 'meds'); } catch (err) { IVF.toast(err.message, true); } });
+$('medForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/medications`, { method: 'POST', body: { name: $('mName').value, dosage: $('mDose').value, route: $('mRoute').value, times: $('mTimes').value, startDate: $('mStart').value, endDate: $('mEnd').value, instructions: $('mInstr').value } }); IVF.toast(r.message); $('medForm').reset(); openPatient(cur.episode._id, 'meds'); }
+  catch (err) { IVF.toast(err.message, true); }
+});
+const resRow = (x = {}) => `<tr class="flag-${x.flag || 'normal'}"><td><input value="${IVF.esc(x.name || '')}" data-k="name" aria-label="Test"></td><td><input value="${IVF.esc(x.value || '')}" data-k="value" aria-label="Value"></td><td><input value="${IVF.esc(x.unit || '')}" data-k="unit" aria-label="Unit"></td><td><input value="${IVF.esc(x.refRange || '')}" data-k="refRange" aria-label="Normal range"></td><td><select data-k="flag" aria-label="Flag">${['', 'normal', 'high', 'low', 'abnormal'].map(f => `<option value="${f}" ${f === (x.flag || '') ? 'selected' : ''}>${f || '—'}</option>`).join('')}</select></td></tr>`;
+function renderReports() {
+  $('dReports').innerHTML = cur.reports.length ? cur.reports.map(r => `<div class="item" data-rep="${r._id}"><div class="spread"><div><div class="title">${IVF.esc(r.title)}</div><div class="small muted">${IVF.fmtDate(r.reportDate || r.uploadedAt)}${r.detectedType ? ' · ' + IVF.esc(r.detectedType) : ''}${r.patientNote ? ' · "' + IVF.esc(r.patientNote) + '"' : ''}</div></div>${r.reviewStatus === 'reviewed' ? '<span class="badge b-ok">Reviewed</span>' : '<span class="badge b-watch">To review</span>'}</div>
+    <div class="row mt">${r.files.map((f, i) => `<button class="btn btn-ghost btn-sm" type="button" data-file="${r._id}" data-i="${i}">📎 ${IVF.esc(f.fileName)}</button>`).join('')}</div>
+    ${r.aiSummary ? `<details class="mt"><summary class="small"><b>AI reading</b></summary><div class="pre small mt">${IVF.rich(r.aiSummary)}</div></details>` : r.aiStatus === 'pending' ? '<p class="small muted">AI reading in progress…</p>' : ''}
+    <form class="mt" data-review="${r._id}"><div class="small"><b>Results</b> ${r.resultsSource === 'ai' ? '(read by AI, please check)' : ''}</div>
+      <div class="table-wrap"><table class="res-table mt"><thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Normal range</th><th>Flag</th></tr></thead><tbody>${(r.results || []).map(resRow).join('') || resRow()}</tbody></table></div>
+      <button class="btn btn-ghost btn-sm mt" type="button" data-addrow>+ Row</button>
+      <div class="field mt"><label>Findings for the patient</label><textarea name="f" rows="2" maxlength="2000" required>${IVF.esc(r.doctorFindings || '')}</textarea></div>
+      <div class="field"><label>Advice</label><textarea name="a" rows="2" maxlength="2000">${IVF.esc(r.doctorAdvice || '')}</textarea></div>
+      <label class="check"><input type="checkbox" name="fu" ${r.needsFollowUp ? 'checked' : ''}><span>Ask her to book a follow-up</span></label>
+      <button class="btn btn-primary btn-sm mt" type="submit">${r.reviewStatus === 'reviewed' ? 'Update review' : 'Save review and send to patient'}</button></form></div>`).join('') : '<div class="empty small">No reports yet.</div>';
+}
+$('dReports').addEventListener('click', async e => {
+  const f = e.target.closest('[data-file]'); if (f) { try { IVF.showFile(await call(`/api/gyn/clinic/reports/${f.dataset.file}/file/${f.dataset.i}`)); } catch (err) { IVF.toast(err.message, true); } }
+  const a = e.target.closest('[data-addrow]'); if (a) a.previousElementSibling.querySelector('tbody').insertAdjacentHTML('beforeend', resRow());
+});
+$('dReports').addEventListener('submit', async e => {
+  const form = e.target.closest('[data-review]'); if (!form) return; e.preventDefault();
+  const results = [...form.querySelectorAll('tbody tr')].map(tr => Object.fromEntries([...tr.querySelectorAll('[data-k]')].map(i => [i.dataset.k, i.value.trim()]))).filter(x => x.name && x.value);
+  try { const r = await call(`/api/gyn/clinic/reports/${form.dataset.review}/review`, { method: 'PATCH', body: { results, doctorFindings: form.f.value, doctorAdvice: form.a.value, needsFollowUp: form.fu.checked } }); IVF.toast(r.message); openPatient(cur.episode._id, 'reports'); loadDash(); }
+  catch (err) { IVF.toast(err.message, true); }
+});
+function renderConsults() {
+  $('dConsults').innerHTML = cur.consults.length ? cur.consults.map(c => `<div class="item"><div class="spread"><div><div class="title">${IVF.esc(c.reason)}</div><div class="small muted">${c.mode} · ${c.status}${c.scheduledAt ? ' · ' + IVF.fmtDateTime(c.scheduledAt) : ''}${c.preferredSlot ? ' · asked for ' + IVF.esc(c.preferredSlot) : ''} · by ${c.requestedBy}</div></div>
+    <div class="row">${c.status === 'requested' ? `<button class="btn btn-primary btn-sm" data-sched="${c._id}" data-mode="${c.mode}" data-reason="${IVF.esc(c.reason)}">Schedule</button>` : ''}${c.status === 'scheduled' && c.meetingLink ? `<a class="btn btn-primary btn-sm" href="${IVF.esc(c.meetingLink)}" target="_blank" rel="noopener">Start Meet</a>` : ''}${c.status === 'scheduled' ? `<button class="btn btn-ghost btn-sm" data-done="${c._id}">Completed</button>` : ''}${['requested', 'scheduled'].includes(c.status) ? `<button class="btn btn-ghost btn-sm" data-cxl="${c._id}">Cancel</button>` : ''}</div></div>
+    ${c.doctorSummary ? `<div class="small mt"><b>Notes:</b> ${IVF.esc(c.doctorSummary)}</div>` : ''}</div>`).join('') : '<div class="empty small">No follow-ups yet.</div>';
+}
+$('bMode').addEventListener('change', () => $('bLinkF').classList.toggle('hidden', $('bMode').value === 'chat'));
+$('dConsults').addEventListener('click', async e => {
+  const s = e.target.closest('[data-sched]'); if (s) { $('bId').value = s.dataset.sched; $('bMode').value = s.dataset.mode; $('bReason').value = s.dataset.reason; $('bLinkF').classList.toggle('hidden', s.dataset.mode === 'chat'); $('bWhen').focus(); return; }
+  const d = e.target.closest('[data-done]'), x = e.target.closest('[data-cxl]');
+  if (d) { const notes = prompt('Notes for the patient (optional):') ?? ''; await call(`/api/gyn/clinic/consults/${d.dataset.done}`, { method: 'PATCH', body: { status: 'completed', doctorSummary: notes } }).catch(err => IVF.toast(err.message, true)); openPatient(cur.episode._id, 'consults'); }
+  if (x) { await call(`/api/gyn/clinic/consults/${x.dataset.cxl}`, { method: 'PATCH', body: { status: 'cancelled' } }).catch(err => IVF.toast(err.message, true)); openPatient(cur.episode._id, 'consults'); }
+});
+$('bookForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/consults`, { method: 'POST', body: { scheduledAt: new Date($('bWhen').value).toISOString(), mode: $('bMode').value, durationMin: $('bDur').value, meetingLink: $('bLink').value, reason: $('bReason').value, consultId: $('bId').value } }); IVF.toast(r.message); $('bookForm').reset(); $('bId').value = ''; openPatient(cur.episode._id, 'consults'); }
+  catch (err) { IVF.toast(err.message, true); }
+});
+async function loadDMsgs() {
+  const list = await call(`/api/gyn/clinic/patients/${cur.episode._id}/messages`).catch(() => null); if (!list) return;
+  $('dThread').innerHTML = list.length ? list.map(m => `<div class="bubble ${m.from === 'doctor' ? 'me' : 'them'}">${IVF.esc(m.text)}<div class="t">${IVF.esc(m.from === 'doctor' ? 'You' : (m.senderName || 'Patient'))} · ${IVF.fmtDateTime(m.createdAt)}</div></div>`).join('') : '<div class="empty small">No messages yet.</div>';
+  $('dThread').scrollTop = $('dThread').scrollHeight;
+}
+$('dMsgForm').addEventListener('submit', async e => {
+  e.preventDefault(); const text = $('dMsgText').value.trim(); if (!text) return;
+  try { await call(`/api/gyn/clinic/patients/${cur.episode._id}/messages`, { method: 'POST', body: { text } }); $('dMsgText').value = ''; loadDMsgs(); } catch (err) { IVF.toast(err.message, true); }
+});
+
+start();
+</script>
+<script src="js/support.js" defer></script>
+</body>
+</html>

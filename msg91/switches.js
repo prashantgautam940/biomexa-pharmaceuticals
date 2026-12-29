@@ -42,7 +42,7 @@ const GROUPS = [
     m('support', 'Support tickets', 'Ticket received, your replies and status changes.'),
     m('doctor_request', 'Patient requests to doctors', 'Tells a doctor that a patient wants to connect.'),
     m('doctor_account', 'Doctor approval messages', 'Tells a doctor they are approved, rejected or suspended.'),
-    m('admin_notice', 'Notices to you (admin)', 'New orders, new support tickets and new IVF centre requests.')
+    m('admin_notice', 'Notices to you (admin)', 'New orders, new support tickets, and new IVF centre and gynae clinic requests.')
   ] },
   { title: 'IVF Care', icon: 'fa-baby', items: [
     m('ivf_dose', 'IVF medicine reminders', 'Daily medicines and trigger shots.', { critical: true, warn: 'IVF patients will get NO medicine or trigger shot reminders. A late trigger shot can affect the whole cycle.' }),
@@ -51,6 +51,15 @@ const GROUPS = [
     m('ivf_progress', 'IVF progress summaries', 'Weekly summary, journey report and the doctor\'s daily digest.'),
     m('ivf_followup', 'IVF appointments', 'Follow-up bookings, and blood test and scan reminders.'),
     m('ivf_updates', 'IVF treatment updates', 'Stage changes, reviewed reports, medicine changes, and messages between doctor and patient.')
+  ] },
+  { title: 'Gynae Care', icon: 'fa-person-pregnant', items: [
+    m('gyn_dose', 'Gynae medicine reminders', 'Medicine reminders for gynae and pregnancy patients.', { critical: true, warn: 'Gynae Care patients (including pregnant women) will get NO medicine reminders.' }),
+    m('gyn_alert', 'Gynae warning alerts', 'Warning signs such as high BP in pregnancy or heavy bleeding, sent to the patient and her doctor.', { critical: true, warn: 'Patients and gynaecologists will not be told on WhatsApp about warning signs, including in pregnancy.' }),
+    m('gyn_checkin', 'Gynae daily check-in', 'Evening message asking for readings and symptoms.'),
+    m('gyn_care', 'Visit and pregnancy reminders', 'Clinic visit reminders, pregnancy check reminders, weekly pregnancy messages and follow-up calls.'),
+    m('gyn_progress', 'Gynae summaries and digest', 'Weekly patient update and the doctor\'s morning digest.'),
+    m('gyn_updates', 'Gynae treatment updates', 'Welcome, reviewed reports, medicine and plan changes, and doctor–patient messages.'),
+    m('gyn_promo', 'Clinic offers and health tips', 'Campaigns gynaecologists send to opted-in patients, monthly health tips and check-up recalls.')
   ] }
 ];
 const ITEMS = new Map(GROUPS.flatMap(g => g.items).map(i => [i.id, i]));

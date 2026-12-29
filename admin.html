@@ -414,6 +414,22 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="ivfCentreList"><div class="loading">Loading IVF centres…</div></div>
   </div>
 
+  <div class="ai-panel" id="gynClinicsPanel" data-tab="approvals" style="border-color: rgba(15,118,110,.35);">
+    <div class="ai-panel-head">
+      <div>
+        <h2><i class="fas fa-person-pregnant"></i> Gynae Clinic Requests <span id="pendingGynBadge" class="doc-badge" style="display:none"></span></h2>
+        <p style="color:var(--text-muted);font-size:0.88rem;margin-top:4px;max-width:720px;">Gynaecologists who register on the Gynae Care clinic page wait here. Patients can't join a clinic until you approve it. Approving also approves the doctor's account and tells them on WhatsApp with their clinic link.</p>
+      </div>
+      <button class="btn" onclick="loadGynClinics()" style="padding:9px 16px;"><i class="fas fa-rotate"></i> Refresh</button>
+    </div>
+    <div class="doc-tabs">
+      <button class="doc-tab gync-tab active" data-status="pending" onclick="setGynTab('pending')">Waiting <span id="gynTabCount"></span></button>
+      <button class="doc-tab gync-tab" data-status="approved" onclick="setGynTab('approved')">Approved</button>
+      <button class="doc-tab gync-tab" data-status="rejected" onclick="setGynTab('rejected')">Rejected</button>
+    </div>
+    <div id="gynClinicList"><div class="loading">Loading gynae clinics…</div></div>
+  </div>
+
   <div class="ai-panel" id="doctorApprovalsPanel" data-tab="approvals">
     <div class="ai-panel-head">
       <div>
@@ -764,6 +780,7 @@ function renderDoctors() {
           <span><b>Email</b>${escDoc(d.email) || '—'}</span>
           <span><b>Signed up</b>${d.createdAt ? new Date(d.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}</span>
         </div>
+        ${gynClinicOf(d._id) ? `<div class="doc-bio" style="color:#0f766e;font-weight:600;"><i class="fas fa-person-pregnant"></i> Gynae clinic: ${escDoc(gynClinicOf(d._id).clinicName)}${s === 'pending' ? ' (approving the clinic above also approves this doctor)' : ''}</div>` : ''}
         ${ivfCentreOf(d._id) ? `<div class="doc-bio" style="color:#b83a6e;font-weight:600;"><i class="fas fa-hospital"></i> IVF centre: ${escDoc(ivfCentreOf(d._id).centerName)}${s === 'pending' ? ' (approving the centre above also approves this doctor)' : ''}</div>` : ''}
         ${d.bio ? `<div class="doc-bio">${escDoc(d.bio)}</div>` : ''}
         ${d.reviewNote && s !== 'verified' ? `<div class="doc-note">Reason: ${escDoc(d.reviewNote)}</div>` : ''}
@@ -855,6 +872,72 @@ function reviewIvfCentre(id, action) {
     .catch(e => alert(e.message));
 }
 
+// ========== GYNAE CLINIC REQUESTS ==========
+var gynClinics = [], gynTab = 'pending'; // var: enterDashboard() can run (saved login) before this line
+var gynClinicOf = doctorId => gynClinics.find(c => c.doctorId === String(doctorId));
+function setGynTab(tab) {
+  gynTab = tab;
+  document.querySelectorAll('.gync-tab').forEach(b => b.classList.toggle('active', b.dataset.status === tab));
+  renderGynClinics();
+}
+function loadGynClinics() {
+  return authFetch('/api/gyn/admin/clinics').then(r => r.json()).then(data => {
+    gynClinics = Array.isArray(data.clinics) ? data.clinics : [];
+    const n = data.pending || 0;
+    const badge = document.getElementById('pendingGynBadge');
+    badge.textContent = n ? `${n} new` : ''; badge.style.display = n ? 'inline-block' : 'none';
+    document.getElementById('gynTabCount').textContent = n ? `(${n})` : '';
+    setTodo('gyn', 'approvals', 'fa-person-pregnant', n, k => `${k} gynae clinic${k === 1 ? '' : 's'} waiting for approval`);
+    renderGynClinics(); renderDoctors();
+  }).catch(e => { document.getElementById('gynClinicList').innerHTML = `<div class="empty">${escDoc(e.message)}</div>`; });
+}
+function renderGynClinics() {
+  const list = gynClinics.filter(c => c.status === gynTab);
+  const el = document.getElementById('gynClinicList');
+  if (!list.length) { el.innerHTML = `<div class="empty">${gynTab === 'pending' ? 'No gynae clinics waiting for approval. 🎉' : 'Nobody here yet.'}</div>`; return; }
+  const when = d => d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  el.innerHTML = list.map(c => {
+    const d = c.doctor || {};
+    const actions = c.status === 'pending'
+      ? `<button class="doc-approve" onclick="reviewGynClinic('${c._id}','approve')"><i class="fas fa-check"></i> Approve</button><button class="doc-reject" onclick="reviewGynClinic('${c._id}','reject')">Reject</button>`
+      : c.status === 'rejected' ? `<button class="doc-approve" onclick="reviewGynClinic('${c._id}','approve')">Approve</button>` : `<button class="doc-reject" onclick="reviewGynClinic('${c._id}','reject')">Reject</button>`;
+    return `<div class="doc-card">
+      <div>
+        <h3>${escDoc(c.clinicName)} <span class="doc-status ${c.status === 'approved' ? 'verified' : c.status}">${c.status}</span></h3>
+        <div class="doc-meta">
+          <span><b>City</b>${escDoc(c.city) || '—'}</span>
+          <span><b>Doctor</b>Dr. ${escDoc(String(d.name || '').replace(/^dr\.?\s+/i, '')) || '—'}</span>
+          <span><b>Medical reg. no.</b>${escDoc(d.licenseNumber) || '—'}</span>
+          <span><b>WhatsApp</b>${d.phone ? `<a href="https://wa.me/${escDoc(String(d.phone).replace(/\D/g, ''))}" target="_blank" rel="noopener">${escDoc(d.phone)}</a>` : '—'}</span>
+          <span><b>Email</b>${escDoc(d.email) || '—'}</span>
+          <span><b>Follows</b>${escDoc((c.services || []).map(s => ({ antenatal: 'Pregnancy', pcos: 'PCOS & fertility', gynae: 'Gynae' })[s] || s).join(', ')) || '—'}</span>
+          <span><b>Submitted</b>${when(c.submittedAt || c.createdAt)}</span>
+          <span><b>Patients</b>${c.patients || 0}</span>
+        </div>
+        ${c.address ? `<div class="doc-bio">${escDoc(c.address)}</div>` : ''}
+        ${c.reviewNote && c.status === 'rejected' ? `<div class="doc-note">Reason: ${escDoc(c.reviewNote)}</div>` : ''}
+        ${c.reviewedAt ? `<div class="doc-bio">Last reviewed ${new Date(c.reviewedAt).toLocaleDateString('en-IN')} by ${escDoc(c.reviewedBy || 'admin')}</div>` : ''}
+      </div>
+      <div class="doc-actions">${actions}</div>
+    </div>`;
+  }).join('');
+}
+function reviewGynClinic(id, action) {
+  const c = gynClinics.find(x => x._id === id); if (!c) return;
+  let note = '';
+  if (action === 'approve') {
+    if (!confirm(`Approve ${c.clinicName}?\n\nPatients will be able to join this clinic and the doctor gets the Gynae Care dashboard. Check medical registration ${c.doctor?.licenseNumber || ''} first.`)) return;
+  } else {
+    note = prompt(`Reject ${c.clinicName}? Reason (sent to the doctor on WhatsApp):`);
+    if (note === null) return;
+    if (!note.trim()) { alert('Please enter a short reason.'); return; }
+  }
+  authFetch(`/api/gyn/admin/clinics/${id}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) })
+    .then(r => r.json().then(data => ({ ok: r.ok, data })))
+    .then(({ ok, data }) => { if (!ok) throw new Error(data.message); alert(data.message + (data.whatsappSent ? '\nThe doctor has been notified on WhatsApp.' : '')); loadGynClinics(); loadDoctors(); })
+    .catch(e => alert(e.message));
+}
+
 function enterDashboard() {
   document.getElementById('loginSection').classList.add('hidden');
   document.getElementById('dashboardSection').classList.remove('hidden');
@@ -869,7 +952,8 @@ function enterDashboard() {
   loadOrders();
   loadDoctors();
   loadIvfCentres();
-  clearInterval(ivfPollTimer); ivfPollTimer = setInterval(loadIvfCentres, 60000); // new requests show up without a refresh
+  loadGynClinics();
+  clearInterval(ivfPollTimer); ivfPollTimer = setInterval(() => { loadIvfCentres(); loadGynClinics(); }, 60000); // new requests show up without a refresh
   loadCare();
   loadTickets();
 }
