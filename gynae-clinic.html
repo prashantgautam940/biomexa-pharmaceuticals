@@ -245,7 +245,6 @@
     <div class="card mt">
       <div class="spread"><div><span class="eyebrow" id="dProg"></span><h2 id="dName"></h2><p class="sub" id="dMeta"></p></div>
         <div class="row"><span id="dRisk"></span><button class="btn btn-ghost btn-sm" id="askCheckin">Ask for check-in</button><a class="btn btn-ghost btn-sm" id="dWa" target="_blank" rel="noopener">WhatsApp</a></div></div>
-      <div id="dWelcomeBox" class="notice info hidden"><b>One step left:</b> WhatsApp only lets Biomexa message a patient after she has messaged Biomexa once. Send her this link from your WhatsApp; when she taps it and presses Send, her reminders and check-ins start. <a class="btn btn-primary btn-sm" id="dWelcome" target="_blank" rel="noopener">Send link on WhatsApp</a></div>
       <div id="dAccept" class="notice info hidden">This patient asked to join your clinic. <button class="btn btn-primary btn-sm" data-decide="accept">Accept</button> <button class="btn btn-ghost btn-sm" data-decide="decline">Decline</button></div>
       <div id="dStepper" class="mt"></div>
     </div>
@@ -561,16 +560,14 @@ $('addForm').addEventListener('submit', async e => {
   $('addSubmit').disabled = true;
   try {
     const r = await call('/api/gyn/clinic/patients', { method: 'POST', body: { name: $('aName').value, phone, program: $('aProg').value, age: $('aAge').value, lmpDate: $('aLmp').value, eddDate: $('aEdd').value, lastPeriodStart: $('aPeriod').value, cycleLengthDays: $('aCycle').value, nextVisitDate: $('aVisit').value, condition: $('aCond').value, highRisk: $('aHigh').checked, consent: true } });
-    addOpen(false); loadDash(); await openPatient(r.episode._id);
-    $('dWelcome').href = r.waLink; $('dWelcomeBox').classList.remove('hidden');
-    IVF.toast(r.message + ' Send her the WhatsApp link so reminders can reach her.');
+    IVF.toast(r.message); addOpen(false); loadDash(); openPatient(r.episode._id);
   } catch (err) { fail('addErr', err.message); } finally { $('addSubmit').disabled = false; }
 });
 
 // ---------- patient file ----------
 async function openPatient(id, tab = 'overview') {
   try { cur = await call('/api/gyn/clinic/patients/' + id); } catch (err) { return IVF.toast(err.message, true); }
-  show('detailView'); $('dWelcomeBox').classList.add('hidden'); renderDetail(); ptab(tab);
+  show('detailView'); renderDetail(); ptab(tab);
 }
 $('backBtn').onclick = () => { clearInterval(msgTimer); show('dashView'); loadDash(); };
 function renderDetail() {
@@ -619,14 +616,9 @@ $('aiBtn').onclick = async () => {
   catch (err) { $('aiBox').textContent = err.message; } finally { $('aiBtn').disabled = false; $('aiBtn').textContent = '✨ Summarise'; }
 };
 $('askCheckin').onclick = async () => {
-  // Open a tab now (inside the click) so the browser doesn't block it; fill it in once we know.
-  const tab = window.open('', '_blank');
-  try {
-    const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/checkin-request`, { method: 'POST' });
-    if (r.waLink && tab) tab.location.href = r.waLink; else if (tab) tab.close();
-    if (r.waLink && !tab) location.href = r.waLink;
-    IVF.toast(r.message);
-  } catch (err) { if (tab) tab.close(); IVF.toast(err.message, true); }
+  $('askCheckin').disabled = true;
+  try { const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/checkin-request`, { method: 'POST' }); IVF.toast(r.message); }
+  catch (err) { IVF.toast(err.message, true); } finally { $('askCheckin').disabled = false; }
 };
 
 function ptab(name) {

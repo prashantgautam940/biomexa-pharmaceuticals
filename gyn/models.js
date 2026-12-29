@@ -171,6 +171,15 @@ const campaignSendSchema = new S({
 }, { collection: 'gyn_campaign_sends' });
 campaignSendSchema.index({ campaignId: 1, patientPhone: 1 }, { unique: true });
 
+// Messages that couldn't go yet (no approved template and no open 24 h window). They are sent as
+// soon as the Gynae Care templates are approved, and dropped after 3 days if still unsent.
+const outboxSchema = new S({
+  phone: { type: String, index: true }, kind: String, // update | checkin
+  title: String, details: String, firstName: String, clinicName: String, episodeId: String,
+  status: { type: String, default: 'queued' }, sentAt: Date, error: String,
+  createdAt: { type: Date, default: Date.now, expires: 3 * 86400 }
+}, { collection: 'gyn_outbox' });
+
 module.exports = {
   GynClinic: mongoose.models.GynClinic || mongoose.model('GynClinic', clinicSchema),
   GynPatient: mongoose.models.GynPatient || mongoose.model('GynPatient', patientSchema),
@@ -182,5 +191,6 @@ module.exports = {
   GynMessage: mongoose.models.GynMessage || mongoose.model('GynMessage', messageSchema),
   GynAlert: mongoose.models.GynAlert || mongoose.model('GynAlert', alertSchema),
   GynCampaign: mongoose.models.GynCampaign || mongoose.model('GynCampaign', campaignSchema),
-  GynCampaignSend: mongoose.models.GynCampaignSend || mongoose.model('GynCampaignSend', campaignSendSchema)
+  GynCampaignSend: mongoose.models.GynCampaignSend || mongoose.model('GynCampaignSend', campaignSendSchema),
+  GynOutbox: mongoose.models.GynOutbox || mongoose.model('GynOutbox', outboxSchema)
 };

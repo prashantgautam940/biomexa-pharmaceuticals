@@ -28,7 +28,8 @@ const TYPES = {
   ad:              { label: '10-day product message',      env: 'MSG91_AD_TEMPLATE_NAME',              vars: null, re: /product|promo|offer|ad_|marketing/i, not: /clinic|gyn/i },
   lead:            { label: 'Lead invite',                 env: 'MSG91_LEAD_TEMPLATE_NAME',            vars: null, re: /lead|invite/i },
   receipt:         { label: 'Payment receipt + invoice',   env: 'MSG91_RECEIPT_TEMPLATE_NAME',         vars: 5, re: /receipt|invoice|payment_(success|confirm|received)/i },
-  gyn_update:      { label: 'Gynae Care update',           env: 'MSG91_GYN_UPDATE_TEMPLATE_NAME',      vars: 2, re: /gyn|clinic_update|women/i, not: /ivf|offer|promo/i },
+  gyn_update:      { label: 'Gynae Care update',           env: 'MSG91_GYN_UPDATE_TEMPLATE_NAME',      vars: 2, re: /gyn|clinic_update|women/i, not: /ivf|offer|promo|check_?in/i },
+  gyn_checkin:     { label: 'Gynae daily check-in',        env: 'MSG91_GYN_CHECKIN_TEMPLATE_NAME',     vars: 2, re: /gyn.*check_?in|check_?in.*gyn/i, not: /ivf/i },
   gyn_promo:       { label: 'Clinic offers (Gynae Care)',  env: 'MSG91_GYN_PROMO_TEMPLATE_NAME',       vars: 2, re: /clinic.*(offer|promo|news|campaign)|gyn.*(offer|promo|news)/i }
 };
 

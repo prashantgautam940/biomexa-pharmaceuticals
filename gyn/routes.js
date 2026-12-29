@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const M = require('./models');
 const P = require('./programs');
-const { GynClinic, GynPatient, GynMedication, GynDose, GynDailyLog, GynReport, GynConsult, GynMessage, GynAlert, GynCampaign, GynCampaignSend } = M;
+const { GynClinic, GynPatient, GynMedication, GynDose, GynDailyLog, GynReport, GynConsult, GynMessage, GynAlert, GynCampaign, GynCampaignSend, GynOutbox } = M;
 const { PROGRAMS, PROGRAM_KEYS, stageLabel, firstStage, pregnancyDates, trimesterStage, ANC_SCHEDULE, evaluateCheckin, ADVICE, TIPS, RANK } = P;
 
 const CONSENT_TEXT = 'I agree that Biomexa and my chosen gynaecology clinic may store and use my health, symptom, vitals and report information to support my care and contact me on WhatsApp about it. I understand this supports, but does not replace, visits to my doctor and emergency services.';
@@ -69,17 +69,31 @@ async function smartSend(rawSend, phone, text, opts = {}) {
     const t = await D.sendGynUpdateTemplate(phone, opts.title || title, opts.details || body).catch(() => ({ success: false }));
     if (t && t.success) return t;
   }
-  // Outside the 24-hour window Meta drops free text (MSG91 still answers "sent"), so don't pretend:
-  // report it as not delivered and let the caller offer another way.
-  console.log(`ℹ️ Gynae Care: …${String(phone).slice(-4)} hasn't messaged Biomexa in 24 h and the gyn_care_update template isn't approved yet — not sent: ${title}`);
-  return { success: false, windowClosed: true };
+  // Outside the 24-hour window Meta drops free text (MSG91 still answers "sent"), so nothing is sent
+  // as free text: the message waits in the outbox and goes as the template once Meta approves it.
+  return queueOutbox({ phone, kind: 'update', title: opts.title || title, details: opts.details || body });
 }
-// A one-tap link the clinic can send from its own WhatsApp. When the patient taps it she messages the
-// Biomexa number, which opens the 24-hour window, and Biomexa replies straight away.
-function joinLink(ep, keyword = 'CHECKIN') {
-  const biomexa = `https://wa.me/${D.WA_NUMBER}?text=${encodeURIComponent(keyword)}`;
-  const text = `Hi ${firstName(ep.patientName)}, this is ${ep.clinicName}. Please tap this link and press Send, so Biomexa can send you your daily check-in and reminders on WhatsApp:\n${biomexa}`;
-  return `https://wa.me/${String(ep.patientPhone).replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+async function queueOutbox(m) {
+  const dupe = await GynOutbox.exists({ phone: m.phone, kind: m.kind, title: m.title, status: 'queued', createdAt: { $gte: new Date(Date.now() - 3600e3) } });
+  if (!dupe) await GynOutbox.create(m);
+  console.log(`📮 Gynae Care: held for …${String(m.phone).slice(-4)} until the template is approved — ${m.title}`);
+  return { success: false, queued: true };
+}
+// Send what was held, as templates, once they are approved (oldest first, a few a minute).
+async function flushOutbox() {
+  const ready = D.gynTemplates ? D.gynTemplates() : {};
+  if (!ready.update && !ready.checkin) return;
+  const items = await GynOutbox.find({ status: 'queued' }).sort({ createdAt: 1 }).limit(20);
+  for (const m of items) {
+    if (!(await GynOutbox.findOneAndUpdate({ _id: m._id, status: 'queued' }, { status: 'sending' }))) continue;
+    let r = null;
+    if (m.kind === 'checkin' && ready.checkin) {
+      r = await D.sendGynCheckinTemplate(m.phone, m.firstName || 'there', m.clinicName || 'your clinic').catch(() => null);
+      if (r && r.success) await D.ConversationState.findOneAndUpdate({ patientPhone: m.phone }, { state: 'gyn_awaiting_checkin', doseId: null, updatedAt: new Date() }, { upsert: true });
+    } else if (ready.update) r = await D.sendGynUpdateTemplate(m.phone, m.title, m.details).catch(() => null);
+    else { await GynOutbox.updateOne({ _id: m._id }, { status: 'queued' }); continue; }
+    await GynOutbox.updateOne({ _id: m._id }, r && r.success ? { status: 'sent', sentAt: new Date() } : { status: 'failed', error: JSON.stringify(r && (r.detail || r.provider) || 'send failed').slice(0, 200) });
+  }
 }
 
 async function clinicOf(req) {
@@ -252,8 +266,17 @@ function checkinPrompt(ep) {
   return `📋 *Daily check-in · ${ep.clinicName || 'Gynae Care'}*\n\nReply in one message with whatever you have, for example:\n${p.prompt}\n\n${extra}\nHindi bhi chalega: *vajan 62, dard 2, baccha hil raha hai*\nNo problems today? Reply *FINE*. Reply *SKIP* to do it later.`;
 }
 async function sendCheckinPrompt(ep) {
-  await D.ConversationState.findOneAndUpdate({ patientPhone: ep.patientPhone }, { state: 'gyn_awaiting_checkin', doseId: null, updatedAt: new Date() }, { upsert: true });
-  return say('gyn_checkin', ep.patientPhone, checkinPrompt(ep));
+  if (!(await isOn('gyn_checkin'))) return { success: false, off: 'gyn_checkin' };
+  const open = D.whatsappWindowOpen ? await D.whatsappWindowOpen(ep.patientPhone).catch(() => false) : true;
+  const armed = () => D.ConversationState.findOneAndUpdate({ patientPhone: ep.patientPhone }, { state: 'gyn_awaiting_checkin', doseId: null, updatedAt: new Date() }, { upsert: true });
+  if (open) { await armed(); return D.msgSwitch ? D.msgSwitch.typed('gyn_checkin', () => D.sendWhatsAppFree(ep.patientPhone, checkinPrompt(ep))) : D.sendWhatsAppFree(ep.patientPhone, checkinPrompt(ep)); }
+  // Outside the 24 h window: the approved check-in template. Her reply to it opens the window,
+  // and the reply is read as her check-in.
+  if (D.sendGynCheckinTemplate && D.gynTemplates && D.gynTemplates().checkin) {
+    const r = await D.sendGynCheckinTemplate(ep.patientPhone, firstName(ep.patientName), ep.clinicName || 'your clinic').catch(() => null);
+    if (r && r.success) { await armed(); return r; }
+  }
+  return queueOutbox({ phone: ep.patientPhone, kind: 'checkin', title: 'Daily check-in', details: '', firstName: firstName(ep.patientName), clinicName: ep.clinicName, episodeId: String(ep._id) });
 }
 
 // ---------- progress (graphs + plain-words changes) ----------
@@ -487,6 +510,7 @@ async function gynTick() {
   const now = new Date(), t = today(), hour = now.getHours();
   if (lastGen !== t) { lastGen = t; await generateAllDoses(); }
   fire(retryReportReadings());
+  await flushOutbox().catch(err => console.log('⚠️ Gynae outbox:', err.message));
 
   // Medicine reminders (catch up anything due in the last 3 hours; snoozed doses wait).
   const since = new Date(now - 3 * 36e5);
@@ -908,7 +932,7 @@ function mount(app, deps) {
     const doctor = await D.Doctor.findById(clinic.doctorId).select('name');
     const preg = pregnancy(ep);
     fire(say('gyn_updates', ep.patientPhone, `🩷 *Welcome to ${clinic.clinicName}'s care on Biomexa, ${firstName(name)}!*\n\n${dr(doctor?.name)} will follow your ${PROGRAMS[program].label.toLowerCase()} between visits.${preg?.label ? ` You are ${preg.label} pregnant (due ${fmtDay(preg.edd)}).` : ''}\n\nYou'll get medicine reminders and visit reminders here. Reply *CHECKIN* any time to tell your doctor how you feel.\n\nOpen your portal: ${url('gynae-auth.html')}${created ? '\n(First time? Tap "Forgot password" there to set your password using this WhatsApp number.)' : ''}\n\nReply *STOP* if you don't want these messages.\n- Biomexa Gynae Care`));
-    res.json({ message: `${name} added.`, episode: ep, accountCreated: created, waLink: joinLink(ep, 'Hi Biomexa Gynae Care') });
+    res.json({ message: `${name} added. She'll get a WhatsApp welcome.`, episode: ep, accountCreated: created });
   }));
   app.get(`${C}/patients/:id`, doctorAuth, wrap(async (req, res) => {
     const ep = await doctorEpisode(req); if (!ep) return res.status(404).json({ message: 'Patient not found.' });
@@ -952,9 +976,10 @@ function mount(app, deps) {
   app.post(`${C}/patients/:id/checkin-request`, doctorAuth, wrap(async (req, res) => {
     const ep = await doctorEpisode(req); if (!ep || ep.status !== 'active') return res.status(404).json({ message: 'Patient not found.' });
     const r = await sendCheckinPrompt(ep);
-    if (r && r.success) return res.json({ message: 'Check-in request sent on WhatsApp.' });
-    res.json({ windowClosed: true, waLink: joinLink(ep),
-      message: `WhatsApp only lets Biomexa message ${firstName(ep.patientName)} within 24 hours of her last message to Biomexa. Opening your WhatsApp with a one-tap link for her: when she taps it and presses Send, she gets the check-in at once.` });
+    if (r && r.success) return res.json({ message: `Check-in request sent to ${firstName(ep.patientName)} on WhatsApp.` });
+    if (r && r.off) return res.json({ message: 'Daily check-in messages are switched off in Admin → Messages.' });
+    if (!(r && r.queued)) return res.json({ message: 'WhatsApp did not accept the message just now. Please try again in a minute.' });
+    res.json({ queued: true, message: `Queued for ${firstName(ep.patientName)}. Biomexa's check-in template is waiting for WhatsApp's approval; it goes out automatically the moment it's approved.` });
   }));
   app.post(`${C}/patients/:id/medications`, doctorAuth, wrap(async (req, res) => {
     const ep = await doctorEpisode(req); if (!ep) return res.status(404).json({ message: 'Patient not found.' });

@@ -1605,6 +1605,7 @@ async function sendIvfUpdateTemplate(phone, title, details) {
 //    check-up recalls to patients who opted in. Never send care content on it, nor offers on (1).
 let MSG91_GYN_UPDATE_TEMPLATE_NAME = process.env.MSG91_GYN_UPDATE_TEMPLATE_NAME || null;
 let MSG91_GYN_PROMO_TEMPLATE_NAME = process.env.MSG91_GYN_PROMO_TEMPLATE_NAME || null;
+let MSG91_GYN_CHECKIN_TEMPLATE_NAME = process.env.MSG91_GYN_CHECKIN_TEMPLATE_NAME || null;
 async function sendTwoVarTemplate(kind, name, phone, v1, v2, max2 = 700) {
   const off = await msgSwitch.gate(kind); if (off) return off;
   if (!MSG91_CONFIGURED || !name) return { success: false, provider: `msg91_${kind}_template_not_configured` };
@@ -1632,6 +1633,49 @@ async function sendTwoVarTemplate(kind, name, phone, v1, v2, max2 = 700) {
   } catch (err) { console.log(`⚠️ MSG91 ${name} template error:`, err.message); return { success: false, provider: 'msg91', detail: err.message }; }
 }
 const sendGynUpdateTemplate = (phone, title, details) => sendTwoVarTemplate('gyn_updates', MSG91_GYN_UPDATE_TEMPLATE_NAME, phone, title, details);
+const sendGynCheckinTemplate = (phone, firstName, clinicName) => sendTwoVarTemplate('gyn_checkin', MSG91_GYN_CHECKIN_TEMPLATE_NAME, phone, firstName, clinicName, 80);
+
+// Gynae Care needs its own approved templates so messages reach patients and doctors at any time,
+// not only within 24 h of their last message. The server submits them to MSG91 (→ Meta) itself
+// if they don't exist yet; once Meta approves them the template sync picks them up and everything
+// held in the Gynae Care outbox goes out.
+const GYN_TEMPLATE_DEFS = [
+  { type: 'gyn_update', name: 'gyn_care_update', category: 'UTILITY',
+    text: 'Biomexa Gynae Care update: {{1}}\n\n{{2}}\n\nOpen your Gynae Care portal for the full details: biomexapharmaceuticals.com/gynae.html',
+    example: ['Follow-up booked with Verma Women\'s Clinic', 'Your video follow-up is on 2 Jan at 11:30 AM. Join on Google Meet: meet.google.com/abc-defg-hij'] },
+  { type: 'gyn_checkin', name: 'gyn_daily_checkin', category: 'UTILITY',
+    text: 'Hi {{1}}, this is your daily check-in from {{2}} on Biomexa Gynae Care.\n\nPlease reply to this message with how you are today, for example: 62 kg, BP 118/76, sugar 92, baby moving well. Reply FINE if all is well.\n\nYour doctor sees your reply on the clinic dashboard.',
+    example: ['Priya', 'Verma Women\'s Clinic'] },
+  { type: 'gyn_promo', name: 'gyn_clinic_offer', category: 'MARKETING',
+    text: 'Message from {{1}}:\n\n{{2}}\n\nReply STOP to stop clinic updates.',
+    example: ['Verma Women\'s Clinic', 'Free PCOS check-up camp this Sunday, 10 AM to 1 PM. Reply here to book your slot.'] }
+];
+const gynTemplateSubmit = {}; // name → { at, ok, detail }
+async function ensureGynTemplates() {
+  if (!MSG91_CONFIGURED) return;
+  const st = waTpl._state();
+  if (!st.syncedAt || st.error) return;
+  for (const d of GYN_TEMPLATE_DEFS) {
+    if (st.templates.some(t => t.name === d.name)) continue; // already there (approved, pending or rejected)
+    const last = gynTemplateSubmit[d.name];
+    if (last && Date.now() - last.at < 6 * 3600e3) continue;
+    try {
+      const res = await fetch('https://control.msg91.com/api/v5/whatsapp/client-panel-template/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', accept: 'application/json', authkey: MSG91_AUTH_KEY },
+        body: JSON.stringify({ integrated_number: MSG91_INTEGRATED_NUMBER, template_name: d.name, language: 'en', category: d.category, button_url: false,
+          components: [{ type: 'BODY', text: d.text, example: { body_text: [d.example] } }] }),
+        signal: AbortSignal.timeout(20000)
+      });
+      const body = await res.json().catch(() => ({}));
+      const ok = res.ok && !/error|fail/i.test(String(body.status || body.type || ''));
+      gynTemplateSubmit[d.name] = { at: Date.now(), ok, detail: JSON.stringify(body).slice(0, 300) };
+      console.log(`${ok ? '📝' : '⚠️'} Gynae Care template ${d.name} ${ok ? 'submitted to MSG91 for Meta approval' : 'could not be submitted'}: ${gynTemplateSubmit[d.name].detail}`);
+    } catch (err) {
+      gynTemplateSubmit[d.name] = { at: Date.now(), ok: false, detail: err.message };
+      console.log(`⚠️ Gynae Care template ${d.name} submit error: ${err.message}`);
+    }
+  }
+}
 async function sendGynPromoTemplate(phone, clinicName, message) {
   if (!MSG91_GYN_PROMO_TEMPLATE_NAME) return { success: false, provider: 'msg91_gyn_promo_template_not_configured' };
   return sendTwoVarTemplate('gyn_promo', MSG91_GYN_PROMO_TEMPLATE_NAME, phone, clinicName, message, 900);
@@ -1697,7 +1741,7 @@ const WA_TPL_ENV = {
   ivf_update: process.env.MSG91_IVF_UPDATE_TEMPLATE_NAME, renewal: process.env.MSG91_RENEWAL_TEMPLATE_NAME, order: process.env.MSG91_ORDER_TEMPLATE_NAME,
   course: process.env.MSG91_COURSE_TEMPLATE_NAME, ad: process.env.MSG91_AD_TEMPLATE_NAME, lead: process.env.MSG91_LEAD_TEMPLATE_NAME,
   receipt: process.env.MSG91_RECEIPT_TEMPLATE_NAME,
-  gyn_update: process.env.MSG91_GYN_UPDATE_TEMPLATE_NAME, gyn_promo: process.env.MSG91_GYN_PROMO_TEMPLATE_NAME
+  gyn_update: process.env.MSG91_GYN_UPDATE_TEMPLATE_NAME, gyn_promo: process.env.MSG91_GYN_PROMO_TEMPLATE_NAME, gyn_checkin: process.env.MSG91_GYN_CHECKIN_TEMPLATE_NAME
 };
 const WA_TPL_SET = {
   dose: n => { MSG91_DOSE_TEMPLATE_NAME = n; }, risk: n => { MSG91_RISK_TEMPLATE_NAME = n; },
@@ -1707,7 +1751,7 @@ const WA_TPL_SET = {
   ivf_update: n => { MSG91_IVF_UPDATE_TEMPLATE_NAME = n; }, renewal: n => { MSG91_RENEWAL_TEMPLATE_NAME = n; }, order: n => { MSG91_ORDER_TEMPLATE_NAME = n; },
   course: n => { MSG91_COURSE_TEMPLATE_NAME = n; }, ad: n => { MSG91_AD_TEMPLATE_NAME = n; }, lead: n => { MSG91_LEAD_TEMPLATE_NAME = n; },
   receipt: n => { MSG91_RECEIPT_TEMPLATE_NAME = n; },
-  gyn_update: n => { MSG91_GYN_UPDATE_TEMPLATE_NAME = n; }, gyn_promo: n => { MSG91_GYN_PROMO_TEMPLATE_NAME = n; }
+  gyn_update: n => { MSG91_GYN_UPDATE_TEMPLATE_NAME = n; }, gyn_promo: n => { MSG91_GYN_PROMO_TEMPLATE_NAME = n; }, gyn_checkin: n => { MSG91_GYN_CHECKIN_TEMPLATE_NAME = n; }
 };
 let waTplSyncing = null;
 async function syncWhatsAppTemplates() {
@@ -1729,8 +1773,9 @@ async function syncWhatsAppTemplates() {
   })().finally(() => { waTplSyncing = null; });
   return waTplSyncing;
 }
-setTimeout(() => syncWhatsAppTemplates().catch(() => {}), 5000);
-setInterval(() => syncWhatsAppTemplates().catch(() => {}), 6 * 3600e3);
+setTimeout(() => syncWhatsAppTemplates().then(() => ensureGynTemplates()).catch(() => {}), 5000);
+// Every 30 min: newly approved templates (e.g. the Gynae Care ones) are used within half an hour.
+setInterval(() => syncWhatsAppTemplates().then(() => ensureGynTemplates()).catch(() => {}), 30 * 60e3);
 
 // ========== MONGODB SETUP ==========
 mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/biomexa')
@@ -9286,7 +9331,8 @@ gynCare.mount(app, {
   phoneVariants, localDateStr, SITE_URL,
   WA_NUMBER: String(process.env.BIOMEXA_WA_NUMBER || MSG91_INTEGRATED_NUMBER || '919625339181').replace(/\D/g, ''),
   sendWhatsAppFree, sendDoseReminderTemplate, sendRiskAlertTemplate, sendDoctorAlertMessage,
-  sendGynUpdateTemplate, sendGynPromoTemplate, get gynPromoTemplateReady() { return !!MSG91_GYN_PROMO_TEMPLATE_NAME; },
+  sendGynUpdateTemplate, sendGynPromoTemplate, sendGynCheckinTemplate, get gynPromoTemplateReady() { return !!MSG91_GYN_PROMO_TEMPLATE_NAME; },
+  gynTemplates: () => ({ update: !!MSG91_GYN_UPDATE_TEMPLATE_NAME, checkin: !!MSG91_GYN_CHECKIN_TEMPLATE_NAME, promo: !!MSG91_GYN_PROMO_TEMPLATE_NAME, submitted: gynTemplateSubmit }),
   whatsappWindowOpen, msgSwitch, aiText,
   analyzeDocument, extractReportResults, ALLOWED_DOCUMENT_TYPES, MAX_FILES_PER_UPLOAD, MAX_DOCUMENT_BASE64_LENGTH,
   adminAuth, bcrypt, normalizePhone, findAccountByPhone, signupLimiter, notifyAdmin,
