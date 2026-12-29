@@ -280,6 +280,12 @@ async function sendCheckinPrompt(ep) {
 }
 
 // ---------- progress (graphs + plain-words changes) ----------
+// Days with a check-in among the last 7 calendar days (today and the 6 before it). A rolling
+// 7 x 24 h window touches 8 dates, which showed "8/7".
+function checkinDays(logs, to) {
+  const from = P.addDays(to, -6);
+  return new Set(logs.map(l => l.logDate).filter(d => d && d >= from && d <= to)).size;
+}
 async function buildProgress(ep) {
   const id = String(ep._id);
   const [logs, doses, reports] = await Promise.all([
@@ -306,7 +312,7 @@ async function buildProgress(ep) {
   for (const d of doses) { if (d.status === 'pending') continue; const b = byDay[d.scheduledDate] = byDay[d.scheduledDate] || { taken: 0, missed: 0 }; b[d.status === 'taken' ? 'taken' : 'missed']++; }
   const adherence = Object.entries(byDay).sort().map(([date, b]) => ({ date, v: Math.round(100 * b.taken / (b.taken + b.missed)), taken: b.taken, missed: b.missed }));
   const taken = adherence.reduce((a, d) => a + d.taken, 0), missed = adherence.reduce((a, d) => a + d.missed, 0);
-  const days7 = new Set(logs.filter(l => Date.now() - new Date(l.createdAt) < 7 * 864e5).map(l => l.logDate)).size;
+  const days7 = checkinDays(logs, to);
   const insights = [];
   const w = series.weight || [];
   if (w.length >= 2) { const dW = +(w[w.length - 1].v - w[0].v).toFixed(1); insights.push({ tone: ep.program === 'antenatal' ? 'neutral' : dW <= 0 ? 'good' : 'watch', icon: '⚖️', text: `Weight ${dW >= 0 ? 'up' : 'down'} ${Math.abs(dW)} kg since ${fmtDay(w[0].date)}.` }); }
@@ -1170,4 +1176,4 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
   return true;
 }
 
-module.exports = { labSeries, labName, runReportAI, retryReportReadings, mount, handleWhatsAppReply, gynTick, parseCheckinText, buildProgress, sendDigest, processCampaigns, aiSummary, generateAllDoses, ancStatus };
+module.exports = { labSeries, labName, runReportAI, retryReportReadings, mount, handleWhatsAppReply, gynTick, parseCheckinText, checkinDays, buildProgress, sendDigest, processCampaigns, aiSummary, generateAllDoses, ancStatus };

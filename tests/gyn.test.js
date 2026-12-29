@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const P = require('../gyn/programs');
-const { parseCheckinText } = require('../gyn/routes');
+const { parseCheckinText, checkinDays } = require('../gyn/routes');
 
 test('pregnancy weeks and due date from LMP', () => {
   const p = P.pregnancyDates({ lmpDate: '2026-06-01' }, '2026-12-29');
@@ -85,4 +85,11 @@ test('report results become one series per test', () => {
   assert.strictEqual(s[0].points[0].flagged, true);
   assert.strictEqual(s.find(x => x.name === 'TSH').points.length, 1);
   assert.ok(!s.find(x => x.name === 'Urine'));
+});
+
+test('check-in days never go above 7, and count each day once', () => {
+  const daily = Array.from({ length: 20 }, (_, i) => ({ logDate: P.addDays('2026-12-30', -i) }));
+  assert.strictEqual(checkinDays(daily, '2026-12-30'), 7);
+  assert.strictEqual(checkinDays([{ logDate: '2026-12-30' }, { logDate: '2026-12-30' }, { logDate: '2026-12-24' }, { logDate: '2026-12-23' }], '2026-12-30'), 2);
+  assert.strictEqual(checkinDays([], '2026-12-30'), 0);
 });
