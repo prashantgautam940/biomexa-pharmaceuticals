@@ -59,6 +59,22 @@
       <h2 class="gy-section-title" id="gyGrowTitle">Onboarding makes your clinic easier to find, and patients keep coming back</h2>
       <p class="muted">Once Biomexa approves your clinic, patients can find it, join with one link, and stay connected to you between visits. Every reminder and campaign carries your clinic's name.</p>
     </div>
+
+    <div class="gy-reel">
+      <div class="gy-reel-phone"><video src="media/biomexa-gynae-clinic-video.mp4" poster="media/biomexa-gynae-clinic-video.jpg" controls playsinline preload="metadata" aria-label="Biomexa Gynae Care for clinics, 48-second video"></video></div>
+      <div>
+        <h3 class="gy-reel-h">How Biomexa brings your clinic more patients</h3>
+        <ul class="gy-ideas">
+          <li><span>📍</span><div><b>Listed where patients choose a gynaecologist</b>Approved clinics appear in Biomexa's clinic list, with your doctor's name, city, timings and the care you offer.</div></li>
+          <li><span>🔗</span><div><b>Your own clinic link and QR code</b>Patients join your clinic in one tap. Put it on WhatsApp, Instagram, Google Business, prescriptions and a front-desk poster.</div></li>
+          <li><span>🎬</span><div><b>A ready-made video to share</b>Post this reel on your Instagram and WhatsApp Status to show patients you follow them between visits.</div></li>
+          <li><span>💬</span><div><b>Your name on every message</b>Reminders, check-ins and report reviews all say they're from your clinic, so patients remember you.</div></li>
+          <li><span>🔁</span><div><b>Patients come back</b>Visit reminders, 6-month check-up recalls and monthly health tips go out for you, to patients who opted in.</div></li>
+          <li><span>📣</span><div><b>Fill your camps and new services</b>WhatsApp campaigns with AI drafting reach your own opted-in patients in minutes.</div></li>
+        </ul>
+        <div class="row mt"><a class="btn btn-primary" href="#register" data-go="join">Register your clinic, free</a><a class="btn btn-ghost" href="media/biomexa-gynae-clinic-video.mp4" download>⬇ Download the video</a></div>
+      </div>
+    </div>
     <div class="gy-stage">
       <div class="gy-3d gy-3d-l" tabindex="0">
         <div class="gy-3d-tag">1 · Be found</div>
@@ -204,6 +220,7 @@
       <button class="tab" data-dtab="alerts">Alerts <span class="count hidden" id="alertCount"></span></button>
       <button class="tab" data-dtab="reports">Reports to review <span class="count hidden" id="repCount"></span></button>
       <button class="tab" data-dtab="campaigns">Campaigns</button>
+      <button class="tab" data-dtab="grow">Grow your clinic</button>
       <button class="tab" data-dtab="profile">Clinic profile</button>
     </div>
     <div class="dtab card mt" id="dtab-patients">
@@ -235,6 +252,45 @@
           <p class="small muted mt">Sends go out in small batches between 9 AM and 8 PM. Up to 3 campaigns a week.</p></div>
       </div>
       <div class="card mt"><h2>Sent and scheduled</h2><div class="list" id="campList"></div></div>
+    </div>
+    <div class="dtab hidden" id="dtab-grow">
+      <div class="card mt"><div class="gy-reel">
+        <div class="gy-reel-phone"><video src="media/biomexa-gynae-clinic-video.mp4" poster="media/biomexa-gynae-clinic-video.jpg" controls playsinline preload="none" aria-label="Biomexa Gynae Care video"></video></div>
+        <div>
+          <h3 class="gy-reel-h">Reach more patients with Biomexa</h3>
+          <p class="sub">Share your clinic link and this video. Every patient who joins gets reminders and check-ins in your clinic's name.</p>
+          <div class="gy-kit">
+            <div class="gy-qr" id="growQr" aria-label="QR code for your clinic link"></div>
+            <div>
+              <div class="small muted">Your clinic link</div>
+              <code id="growLink" class="gy-kit-link"></code>
+              <div class="row mt">
+                <button class="btn btn-primary btn-sm" id="growCopy">Copy link</button>
+                <a class="btn btn-ghost btn-sm" id="growWa" target="_blank" rel="noopener">Share on WhatsApp</a>
+                <button class="btn btn-ghost btn-sm" id="growQrDl">⬇ QR code</button>
+                <a class="btn btn-ghost btn-sm" href="media/biomexa-gynae-clinic-video.mp4" download>⬇ Video for Instagram</a>
+              </div>
+            </div>
+          </div>
+          <details class="mt"><summary class="small"><b>Ready-to-post caption</b></summary><textarea id="growCaption" rows="6" class="mt" readonly></textarea><button class="btn btn-ghost btn-sm mt" id="growCapCopy">Copy caption</button></details>
+        </div>
+      </div></div>
+      <div class="card mt"><h2>Ideas to grow your clinic</h2><ul class="gy-ideas two">
+          <li><span>📍</span><div><b>Listed where patients choose a gynaecologist</b>Approved clinics appear in Biomexa's clinic list, with your doctor's name, city, timings and the care you offer.</div></li>
+          <li><span>🔗</span><div><b>Your own clinic link and QR code</b>Patients join your clinic in one tap. Put it on WhatsApp, Instagram, Google Business, prescriptions and a front-desk poster.</div></li>
+          <li><span>🎬</span><div><b>A ready-made video to share</b>Post this reel on your Instagram and WhatsApp Status to show patients you follow them between visits.</div></li>
+          <li><span>💬</span><div><b>Your name on every message</b>Reminders, check-ins and report reviews all say they're from your clinic, so patients remember you.</div></li>
+          <li><span>🔁</span><div><b>Patients come back</b>Visit reminders, 6-month check-up recalls and monthly health tips go out for you, to patients who opted in.</div></li>
+          <li><span>📣</span><div><b>Fill your camps and new services</b>WhatsApp campaigns with AI drafting reach your own opted-in patients in minutes.</div></li>
+        </ul></div>
+      <div class="card mt"><h2>This week's checklist</h2>
+        <ul class="gy-check" id="growCheck">
+          <li><label class="check"><input type="checkbox" data-k="profile"><span>Fill your clinic profile: timings, address, phone and services (patients see this)</span></label></li>
+          <li><label class="check"><input type="checkbox" data-k="status"><span>Post the video on Instagram and your WhatsApp Status with your clinic link</span></label></li>
+          <li><label class="check"><input type="checkbox" data-k="poster"><span>Print the QR code for the front desk and waiting area</span></label></li>
+          <li><label class="check"><input type="checkbox" data-k="add"><span>Add this week's pregnancy and PCOS patients from the dashboard</span></label></li>
+          <li><label class="check"><input type="checkbox" data-k="camp"><span>Plan one health camp or tip campaign for opted-in patients</span></label></li>
+        </ul></div>
     </div>
     <div class="dtab hidden" id="dtab-profile"></div>
   </section>
@@ -345,6 +401,7 @@
 <script src="js/ivf-common.js"></script>
 <script src="js/ivf-charts.js"></script>
 <script src="js/gyn-common.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 <script>
 const $ = id => document.getElementById(id);
 let token = localStorage.getItem('doctorToken');
@@ -494,7 +551,7 @@ $('plist').addEventListener('click', e => { const b = e.target.closest('[data-op
 function dtab(name) {
   document.querySelectorAll('[data-dtab]').forEach(t => t.classList.toggle('active', t.dataset.dtab === name));
   document.querySelectorAll('.dtab').forEach(d => d.classList.toggle('hidden', d.id !== 'dtab-' + name));
-  ({ alerts: loadAlerts, reports: loadRepQueue, campaigns: loadCampaigns, patients: loadPatients }[name] || (() => {}))();
+  ({ alerts: loadAlerts, reports: loadRepQueue, campaigns: loadCampaigns, patients: loadPatients, grow: loadGrow }[name] || (() => {}))();
 }
 document.querySelectorAll('[data-dtab]').forEach(t => t.addEventListener('click', () => dtab(t.dataset.dtab)));
 async function loadAlerts() {
@@ -512,6 +569,27 @@ async function loadRepQueue() {
   $('repQueue').innerHTML = list.length ? list.map(r => `<div class="item"><div class="spread"><div><div class="title">${IVF.esc(r.title)}</div><div class="small muted">${IVF.esc(names[r.episodeId] || r.patientPhone)} · ${IVF.ago(r.uploadedAt)}${r.results?.length ? ` · ${r.results.length} results read by AI` : ''}</div></div><button class="btn btn-primary btn-sm" data-open="${r.episodeId}" data-goto="reports">Review</button></div></div>`).join('') : '<div class="empty small">Nothing to review.</div>';
 }
 $('repQueue').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) openPatient(o.dataset.open, 'reports'); });
+
+// ---------- grow your clinic ----------
+function loadGrow() {
+  $('growLink').textContent = inviteUrl || 'Your link appears once your clinic profile is saved.';
+  const cap = `Now at ${clinic.clinicName}${clinic.city ? ', ' + clinic.city : ''}: we follow you between visits on Biomexa Gynae Care 🩷\n\n🤰 Pregnancy week by week, with scan and test reminders\n💊 WhatsApp medicine reminders\n🩺 One-minute daily check-in, seen by your doctor\n📄 Upload reports for review\n\nJoin our clinic: ${inviteUrl}\n\n#GynaeCare #PregnancyCare #PCOS #WomensHealth${clinic.city ? ' #' + clinic.city.replace(/\s+/g, '') : ''}`;
+  $('growCaption').value = cap;
+  $('growWa').href = 'https://wa.me/?text=' + encodeURIComponent(`Join ${clinic.clinicName} on Biomexa Gynae Care for reminders, check-ins and reports between visits: ${inviteUrl}`);
+  const box = $('growQr'); box.innerHTML = '';
+  if (inviteUrl && window.qrcode) { const q = qrcode(0, 'M'); q.addData(inviteUrl); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); }
+  else if (inviteUrl) box.innerHTML = '<span class="small muted">QR code loading…</span>';
+  const saved = JSON.parse(localStorage.getItem('gynGrowCheck') || '{}');
+  document.querySelectorAll('#growCheck input').forEach(i => { i.checked = !!saved[i.dataset.k]; i.onchange = () => { saved[i.dataset.k] = i.checked; localStorage.setItem('gynGrowCheck', JSON.stringify(saved)); }; });
+}
+$('growCopy').onclick = () => navigator.clipboard.writeText(inviteUrl).then(() => IVF.toast('Link copied.'));
+$('growCapCopy').onclick = () => navigator.clipboard.writeText($('growCaption').value).then(() => IVF.toast('Caption copied.'));
+$('growQrDl').onclick = () => {
+  const svg = $('growQr').querySelector('svg'); if (!svg) return IVF.toast('QR code is not ready yet.', true);
+  const img = new Image(), c = document.createElement('canvas'); c.width = c.height = 1000;
+  img.onload = () => { const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1000); x.drawImage(img, 0, 0, 1000, 1000); const a = document.createElement('a'); a.download = 'clinic-qr-code.png'; a.href = c.toDataURL('image/png'); a.click(); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+};
 
 // ---------- campaigns ----------
 async function loadCampaigns() {
