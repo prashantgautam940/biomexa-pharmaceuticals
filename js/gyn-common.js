@@ -3,7 +3,7 @@
 const GYN = {
   meta: null,
   async loadMeta() { if (!this.meta) this.meta = await IVF.api('/api/gyn/meta'); return this.meta; },
-  colors: { s1: '#0f766e', s2: '#2a78d6' },
+  colors: { s1: '#c2477b', s2: '#7c5cf0' },
   programLabel(k) { return this.meta?.programs?.[k]?.label || k; },
   programShort(k) { return this.meta?.programs?.[k]?.short || k; },
   stageLabel(program, stage) { return (this.meta?.programs?.[program]?.stages || []).find(s => s.key === stage)?.label || stage; },
@@ -74,6 +74,22 @@ const GYN = {
     c = card(grid, 'Medicines taken', '% of doses confirmed each day', true);
     pr.adherence.length ? IVFCharts.timeChart(c, { ...base, kind: 'bar', title: 'Medicines taken', series: [{ name: 'Taken', color: C.s1, points: pr.adherence }], yDomain: [0, 100], yLabels: { 0: '0%', 50: '50%', 100: '100%' }, height: 180, tipExtra: p => `${p.taken} of ${p.taken + p.missed} doses taken`, tableExtra: { title: 'Doses', value: p => `${p.taken} of ${p.taken + p.missed}` }, valueFmt: v => v + '%' })
       : empty(c, audience === 'doctor' ? 'Add medicines to start reminders; doses taken show here.' : 'Medicine doses appear here once your doctor adds your medicines.');
+    // Report results: a chart per test that has 2+ reports, the latest value for the rest.
+    const labs = pr.labs || [];
+    const lh = h('div', 'pg-section-title', 'Report results over time'); lh.appendChild(h('span', '', labs.length ? 'From uploaded reports (read by AI, checked by the doctor)' : '')); host.appendChild(lh);
+    const lg = h('div', 'pg-grid'); host.appendChild(lg);
+    if (!labs.length) empty(card(lg, 'No report results yet', '', true), audience === 'doctor' ? 'Results read from uploaded reports, or typed in when you review one, are plotted here.' : 'When you upload a report, its results (like Hb, TSH or sugar) are plotted here so you can see them change.');
+    for (const l of labs.filter(l => l.points.length >= 2)) {
+      c = card(lg, l.name, [l.unit, l.refRange && `normal ${l.refRange}`].filter(Boolean).join(' · '));
+      IVFCharts.timeChart(c, { ...base, range: { from: l.points[0].date < base.range.from ? l.points[0].date : base.range.from, to: base.range.to }, title: l.name, series: [{ name: l.name, color: C.s1, points: l.points }], unit: l.unit, height: 170, tipExtra: p => `${p.report}${p.checked ? ' · checked by doctor' : ' · read by AI'}` });
+    }
+    const singles = labs.filter(l => l.points.length < 2);
+    if (singles.length) {
+      c = card(lg, 'Latest results', 'a chart appears once there are two reports', true);
+      const g = h('div', 'gy-labgrid');
+      for (const l of singles) { const p = l.points[l.points.length - 1]; const t = h('div', 'gy-lab' + (p.flagged ? ' flag' : '')); t.appendChild(h('span', 'n', l.name)); t.appendChild(h('b', '', `${p.raw}${l.unit ? ' ' + l.unit : ''}`)); t.appendChild(h('span', 's', p.flagged ? `⚠ ${p.flag}${l.refRange ? ' · normal ' + l.refRange : ''}` : (l.refRange ? 'normal ' + l.refRange : this.dayLabel(p.date)))); g.appendChild(t); }
+      c.appendChild(g);
+    }
     if (pr.periods && pr.periods.length) {
       c = card(grid, 'Period log', 'start dates', true);
       const list = h('div', 'gy-periods');

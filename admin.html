@@ -414,7 +414,7 @@ tbody tr:hover { background: #f6f8fc !important; }
     <div id="ivfCentreList"><div class="loading">Loading IVF centres…</div></div>
   </div>
 
-  <div class="ai-panel" id="gynClinicsPanel" data-tab="approvals" style="border-color: rgba(15,118,110,.35);">
+  <div class="ai-panel" id="gynClinicsPanel" data-tab="approvals" style="border-color: rgba(184,58,110,.35);">
     <div class="ai-panel-head">
       <div>
         <h2><i class="fas fa-person-pregnant"></i> Gynae Clinic Requests <span id="pendingGynBadge" class="doc-badge" style="display:none"></span></h2>
@@ -780,7 +780,7 @@ function renderDoctors() {
           <span><b>Email</b>${escDoc(d.email) || '—'}</span>
           <span><b>Signed up</b>${d.createdAt ? new Date(d.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}</span>
         </div>
-        ${gynClinicOf(d._id) ? `<div class="doc-bio" style="color:#0f766e;font-weight:600;"><i class="fas fa-person-pregnant"></i> Gynae clinic: ${escDoc(gynClinicOf(d._id).clinicName)}${s === 'pending' ? ' (approving the clinic above also approves this doctor)' : ''}</div>` : ''}
+        ${gynClinicOf(d._id) ? `<div class="doc-bio" style="color:#b83a6e;font-weight:600;"><i class="fas fa-person-pregnant"></i> Gynae clinic: ${escDoc(gynClinicOf(d._id).clinicName)}${s === 'pending' ? ' (approving the clinic above also approves this doctor)' : ''}</div>` : ''}
         ${ivfCentreOf(d._id) ? `<div class="doc-bio" style="color:#b83a6e;font-weight:600;"><i class="fas fa-hospital"></i> IVF centre: ${escDoc(ivfCentreOf(d._id).centerName)}${s === 'pending' ? ' (approving the centre above also approves this doctor)' : ''}</div>` : ''}
         ${d.bio ? `<div class="doc-bio">${escDoc(d.bio)}</div>` : ''}
         ${d.reviewNote && s !== 'verified' ? `<div class="doc-note">Reason: ${escDoc(d.reviewNote)}</div>` : ''}

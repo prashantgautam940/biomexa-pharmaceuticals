@@ -65,3 +65,24 @@ test('FINE means a normal day', () => { const r = parseCheckinText('fine'); asse
 test('period started today', () => assert.strictEqual(parseCheckinText('period started today, pain 4').symptoms.periodToday, true));
 test('heavy bleeding with clots', () => assert.strictEqual(parseCheckinText('heavy bleeding with clots').symptoms.bleeding, 'heavy'));
 test('every antenatal check has a window', () => { for (const a of P.ANC_SCHEDULE) assert.ok(a.from <= a.to && a.label); });
+const { labSeries, labName } = require('../gyn/routes');
+test('report test names are grouped', () => {
+  assert.strictEqual(labName('Haemoglobin (Hb)'), 'Haemoglobin');
+  assert.strictEqual(labName('HEMOGLOBIN'), 'Haemoglobin');
+  assert.strictEqual(labName('TSH - Ultrasensitive'), 'TSH');
+  assert.strictEqual(labName('Glucose Fasting (FBS)'), 'Fasting sugar');
+  assert.strictEqual(labName('HbA1c'), 'HbA1c');
+  assert.strictEqual(labName('Serum Prolactin'), 'Prolactin');
+});
+test('report results become one series per test', () => {
+  const s = labSeries([
+    { title: 'CBC', reportDate: '2026-10-01', results: [{ name: 'Hemoglobin', value: '9.8', unit: 'g/dL', flag: 'low', refRange: '12-15' }, { name: 'TSH', value: '6.2', unit: 'mIU/L', flag: 'high' }] },
+    { title: 'CBC', reportDate: '2026-11-15', results: [{ name: 'Haemoglobin (Hb)', value: '11.4 g/dL', unit: 'g/dL' }] },
+    { title: 'Note', reportDate: '2026-11-15', results: [{ name: 'Urine', value: 'nil' }] }
+  ]);
+  assert.strictEqual(s[0].name, 'Haemoglobin');
+  assert.deepStrictEqual(s[0].points.map(p => p.v), [9.8, 11.4]);
+  assert.strictEqual(s[0].points[0].flagged, true);
+  assert.strictEqual(s.find(x => x.name === 'TSH').points.length, 1);
+  assert.ok(!s.find(x => x.name === 'Urine'));
+});

@@ -1,23 +1,26 @@
 /* ========== Biomexa Gynae Care — loads after css/ivf.css ==========
-   Same components as IVF Care, with a teal accent so the gynae area reads as its own programme
+   Same components as IVF Care, in the IVF Care pink mixed with purple
    while matching the Biomexa navy/green site. */
 :root {
-  --rose: #0f766e;
-  --rose-dark: #0b5d57;
-  --rose-soft: #e8f6f3;
-  --rose-line: #bde3dc;
+  --rose: #b83a6e;      /* the IVF Care pink… */
+  --rose-dark: #962a57;
+  --purple: #6d3fc0;    /* …mixed with purple for Gynae Care */
+  --purple-dark: #4c2a85;
+  --rose-soft: #f8eef8;
+  --rose-line: #ead2f0;
   --bg: #f4f7f8;
   --line: #dfe7ea;
 }
 .ivf-brand .tag { background: var(--rose-soft); color: var(--rose-dark); }
-.btn-primary { background: var(--rose); }
-.btn-primary:hover { background: var(--rose-dark); }
+.btn-primary { background: linear-gradient(135deg, var(--purple), var(--rose)); border: 0; }
+.btn-primary:hover { background: linear-gradient(135deg, var(--purple-dark), var(--rose-dark)); }
 
 /* Hero / landing */
-.gy-hero { background: linear-gradient(135deg, var(--navy) 0%, #164e63 55%, var(--rose) 100%); color: #fff; border-radius: 20px; padding: 40px 32px; display: grid; grid-template-columns: 1.2fr .8fr; gap: 28px; align-items: center; }
+.gy-hero { background: linear-gradient(135deg, var(--navy) 0%, #4c2a85 55%, var(--rose) 100%); color: #fff; border-radius: 20px; padding: 40px 32px; display: grid; grid-template-columns: 1.2fr .8fr; gap: 28px; align-items: center; }
 .gy-hero h1 { font-family: 'Sora', 'Inter', sans-serif; font-size: clamp(28px, 4vw, 42px); line-height: 1.15; margin: 10px 0 14px; }
 .gy-hero p { color: rgba(255,255,255,.9); font-size: 17px; }
-.gy-hero .eyebrow { color: #a7f3e4; }
+.gy-hero .eyebrow { color: #f5c6dc; }
+.gy-feat .ic { background: linear-gradient(135deg, #efe6fb, #fbeef4) !important; }
 .gy-hero .row { margin-top: 22px; flex-wrap: wrap; }
 .gy-hero .btn-ghost { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.4); }
 .gy-hero .btn-ghost:hover { background: rgba(255,255,255,.2); }
@@ -43,7 +46,7 @@
 .gy-preg-left b { display: block; font-size: 22px; color: var(--navy); }
 .gy-preg-left span { font-size: 12px; color: var(--muted); }
 .gy-preg-bar { position: relative; height: 12px; background: #e6eef0; border-radius: 99px; overflow: hidden; }
-.gy-preg-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #14b8a6, var(--rose)); border-radius: 99px; }
+.gy-preg-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8b5cf6, var(--rose)); border-radius: 99px; }
 .gy-preg-bar span { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.9); }
 .gy-preg-scale { display: flex; justify-content: space-between; margin-top: 6px; }
 
@@ -61,7 +64,7 @@
 /* Patient list (clinic) */
 .gy-plist { display: grid; gap: 8px; }
 .gy-prow { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; text-align: left; width: 100%; }
-.gy-prow:hover, .gy-prow:focus-visible { border-color: var(--rose); box-shadow: 0 0 0 3px rgba(15,118,110,.12); outline: none; }
+.gy-prow:hover, .gy-prow:focus-visible { border-color: var(--rose); box-shadow: 0 0 0 3px rgba(184,58,110,.12); outline: none; }
 .gy-prow .nm { font-weight: 700; }
 .gy-prow .tags { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
 .gy-prow.alert { border-left: 4px solid var(--critical); }
@@ -87,7 +90,7 @@
 .gy-toggle span::after { content: ''; position: absolute; width: 18px; height: 18px; top: 3px; left: 3px; background: #fff; border-radius: 50%; transition: .2s; }
 .gy-toggle input:checked + span { background: var(--rose); }
 .gy-toggle input:checked + span::after { left: 23px; }
-.gy-toggle input:focus-visible + span { box-shadow: 0 0 0 3px rgba(15,118,110,.25); }
+.gy-toggle input:focus-visible + span { box-shadow: 0 0 0 3px rgba(184,58,110,.25); }
 
 /* Clinic choice cards */
 .gy-clinic { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; }
@@ -108,12 +111,12 @@
 .gy-yn input { accent-color: var(--rose); }
 .gy-update { border-left: 4px solid var(--rose); }
 
-/* Clinic log in / register card (reuses ivf-doctor-landing.css, in teal) */
+/* Clinic log in / register card (reuses ivf-doctor-landing.css, */
 .gy-auth { margin-top: 34px; }
-.gy-auth .ivd-onboard em { background: linear-gradient(135deg, #16336b, #0f766e); box-shadow: 0 8px 18px rgba(15,118,110,.25); }
+.gy-auth .ivd-onboard em { background: linear-gradient(135deg, #16336b, #b83a6e); box-shadow: 0 8px 18px rgba(184,58,110,.25); }
 .gy-auth .ivd-login-foot a { color: var(--rose); }
-.gy-auth .ivd-phone:focus-within, .gy-auth .ivd-pw:focus-within { border-color: var(--rose); box-shadow: 0 0 0 3px rgba(15,118,110,.14); }
-.gy-auth .ivd-switch button:focus-visible { outline-color: rgba(15,118,110,.35); }
+.gy-auth .ivd-phone:focus-within, .gy-auth .ivd-pw:focus-within { border-color: var(--rose); box-shadow: 0 0 0 3px rgba(184,58,110,.14); }
+.gy-auth .ivd-switch button:focus-visible { outline-color: rgba(184,58,110,.35); }
 .gy-auth .ivd-join { align-items: start; }
 @media (max-width: 860px) { .gy-auth .ivd-join { grid-template-columns: 1fr; } }
 .gy-svc { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -126,7 +129,7 @@
 
 /* Stepper on light cards (ivf.css styles it for a dark hero) */
 .card .step .bar { background: #e3e9ec; }
-.card .step.done .bar { background: #5fc9a4; }
+.card .step.done .bar { background: #d7b4f3; }
 .card .step.current .bar { background: var(--rose); }
 .card .step .lbl { color: var(--muted); }
 .card .step.current .lbl { color: var(--rose-dark); }
@@ -135,5 +138,59 @@
 @media (max-width: 640px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 input:not([type]), input[type=search], input[type=email] { width: 100%; padding: 10px 12px; border: 1px solid #d8d5e2; border-radius: 10px; background: #fff; }
 .ivd-phone input, .ivd-pw input { width: auto; }
-input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(15,118,110,.14); }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(184,58,110,.14); }
 .gy-filters select, .gy-filters input { width: auto; } .gy-filters input { flex: 1; }
+
+/* Latest report results */
+.gy-labgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.gy-lab { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; display: grid; gap: 2px; }
+.gy-lab .n { font-size: 12px; color: var(--muted); font-weight: 600; }
+.gy-lab b { font-size: 18px; color: var(--ink); }
+.gy-lab .s { font-size: 11px; color: var(--faint); }
+.gy-lab.flag { border-color: #f6b99a; background: var(--high-bg); }
+.gy-lab.flag .s { color: var(--high); font-weight: 600; }
+
+/* Clinic growth demo (3D cards) */
+.gy-grow { margin-top: 40px; }
+.gy-grow-head { max-width: 760px; }
+.gy-grow-head .eyebrow { color: var(--purple); }
+.gy-stage { perspective: 1600px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 26px; align-items: stretch; }
+.gy-3d { background: #fff; border: 1px solid var(--rose-line); border-radius: 20px; padding: 20px; box-shadow: 0 24px 50px rgba(76,42,133,.16), 0 4px 10px rgba(184,58,110,.08);
+  transform-style: preserve-3d; transition: transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .45s; position: relative; }
+.gy-3d::before { content: ''; position: absolute; inset: 0; border-radius: 20px; padding: 1px; background: linear-gradient(135deg, rgba(109,63,192,.5), rgba(184,58,110,.5)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+.gy-3d-l { transform: rotateY(14deg) rotateX(4deg) translateZ(-10px); }
+.gy-3d-c { transform: translateZ(40px) translateY(-10px); box-shadow: 0 34px 70px rgba(76,42,133,.24); }
+.gy-3d-r { transform: rotateY(-14deg) rotateX(4deg) translateZ(-10px); }
+.gy-3d:hover, .gy-3d:focus-visible { transform: translateZ(60px) translateY(-14px); box-shadow: 0 40px 80px rgba(76,42,133,.28); outline: none; z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .gy-3d { transition: none; } }
+@media (max-width: 960px) { .gy-stage { grid-template-columns: 1fr; perspective: none; } .gy-3d-l, .gy-3d-c, .gy-3d-r { transform: none; } }
+.gy-3d-tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: linear-gradient(135deg, var(--purple), var(--rose)); border-radius: 99px; padding: 4px 10px; margin-bottom: 10px; }
+.gy-3d h3 { font-family: 'Sora', 'Inter', sans-serif; font-size: 17px; margin-bottom: 12px; }
+.gy-mini-clinic { display: flex; gap: 12px; align-items: center; background: var(--rose-soft); border-radius: 14px; padding: 12px; }
+.gy-mini-av { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--purple), var(--rose)); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.gy-mini-clinic b { display: block; } .gy-mini-clinic span { display: block; font-size: 12px; color: var(--muted); }
+.gy-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.gy-chips span { font-size: 12px; background: #f3edfb; color: var(--purple-dark); border-radius: 99px; padding: 4px 10px; font-weight: 600; }
+.gy-mini-link { font-size: 12px; font-family: ui-monospace, monospace; background: #faf7fd; border: 1px dashed var(--rose-line); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gy-chart svg { width: 100%; height: auto; display: block; }
+.gy-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.gy-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.gy-legend i.dash { background: repeating-linear-gradient(90deg, #6d3fc0 0 5px, transparent 5px 9px); }
+.gy-bars { display: grid; gap: 12px; margin-bottom: 16px; }
+.gy-bars > div { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: 13px; }
+.gy-bars span { grid-column: 1 / -1; color: var(--muted); }
+.gy-bar { height: 12px; background: #f1ecf6; border-radius: 99px; overflow: hidden; }
+.gy-bar i { display: block; height: 100%; background: #c9bfd8; border-radius: 99px; }
+.gy-bar.on i { background: linear-gradient(90deg, var(--purple), var(--rose)); }
+.gy-bars b { font-size: 16px; color: var(--ink); }
+.gy-funnel { display: grid; gap: 6px; }
+.gy-funnel div { width: var(--w); margin: 0 auto; text-align: center; font-size: 12px; color: #fff; padding: 7px 8px; border-radius: 10px; background: linear-gradient(135deg, var(--purple), var(--rose)); }
+.gy-funnel div:nth-child(2) { opacity: .9; } .gy-funnel div:nth-child(3) { opacity: .8; } .gy-funnel div:nth-child(4) { opacity: .7; }
+.gy-demo-note { text-align: center; margin-top: 16px; }
+.gy-grow-steps { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 22px; counter-reset: g; }
+.gy-grow-steps li { counter-increment: g; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 4px; }
+.gy-grow-steps li::before { content: counter(g); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; background: linear-gradient(135deg, var(--purple), var(--rose)); }
+.gy-grow-steps span { font-size: 13px; color: var(--muted); }
+@media (max-width: 860px) { .gy-grow-steps { grid-template-columns: 1fr 1fr; } }
+.ivf-nav a.btn-primary, .ivf-nav a.btn-primary:hover { color: #fff !important; }
+@media (min-width: 900px) { .gy-feat { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

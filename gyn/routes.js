@@ -259,9 +259,10 @@ async function sendCheckinPrompt(ep) {
 // ---------- progress (graphs + plain-words changes) ----------
 async function buildProgress(ep) {
   const id = String(ep._id);
-  const [logs, doses] = await Promise.all([
+  const [logs, doses, reports] = await Promise.all([
     GynDailyLog.find({ episodeId: id }).sort({ createdAt: 1 }).limit(400).lean(),
-    GynDose.find({ episodeId: id, scheduledAt: { $lte: new Date() } }).select('scheduledDate status').lean()
+    GynDose.find({ episodeId: id, scheduledAt: { $lte: new Date() } }).select('scheduledDate status').lean(),
+    GynReport.find({ episodeId: id, 'results.0': { $exists: true } }).select('title reportDate uploadedAt results resultsSource reviewStatus').sort({ uploadedAt: 1 }).limit(60).lean()
   ]);
   const from = D.localDateStr(ep.createdAt || new Date()), to = today();
   // One point per day and measure: the day's latest value of that measure (several check-ins a
@@ -295,12 +296,59 @@ async function buildProgress(ep) {
   const preg = pregnancy(ep);
   const flagsRecent = logs.filter(l => (l.flags || []).length && Date.now() - new Date(l.createdAt) < 14 * 864e5);
   if (flagsRecent.length) insights.unshift({ tone: 'bad', icon: '⚠️', text: `Warning signs on ${new Set(flagsRecent.map(l => l.logDate)).size} day(s) in the last 2 weeks: ${[...new Set(flagsRecent.flatMap(l => l.flags.map(f => f.message)))].slice(0, 2).join('; ')}.` });
+  const labs = labSeries(reports);
+  for (const l of labs.filter(l => l.points.length >= 2).slice(0, 3)) {
+    const a0 = l.points[0], a1 = l.points[l.points.length - 1];
+    insights.push({ tone: a1.flagged ? 'watch' : 'good', icon: '🧪', text: `${l.name}: ${a0.raw}${l.unit ? ' ' + l.unit : ''} → ${a1.raw}${l.unit ? ' ' + l.unit : ''} (${fmtDay(a0.date)} to ${fmtDay(a1.date)})${a1.flagged ? `, still ${a1.flag}` : ''}.` });
+  }
+  const labFrom = labs.flatMap(l => l.points.map(p => p.date)).sort()[0];
+  const rangeFrom = [from, labFrom].filter(Boolean).sort()[0];
   return {
-    range: { from: from < to ? from : P.addDays(to, -6), to }, series, adherence, insights,
+    labs,
+    range: { from: rangeFrom < to ? rangeFrom : P.addDays(to, -6), to }, series, adherence, insights,
     summary: { latestWeight: w.length ? w[w.length - 1].v : null, adherencePct: taken + missed ? Math.round(100 * taken / (taken + missed)) : null, checkinDays7: days7, checkins: Object.keys(lastPerDay).length },
     pregnancy: preg, nextPeriod: nextPeriod(ep), periods: ep.periods || []
   };
 }
+// Numbers from uploaded reports (read by AI or entered by the doctor), one series per test,
+// so a doctor sees Hb, TSH, sugar, AMH… change from report to report.
+const LAB_ALIASES = [
+  [/^(h(a)?emoglobin|hb|hgb)\b/, 'Haemoglobin'], [/^tsh|thyroid stimulating/, 'TSH'], [/^(free )?t4|thyroxine/, 'T4'], [/^(free )?t3|triiodo/, 'T3'],
+  [/hba1c|glycated|glycosylated/, 'HbA1c'], [/fasting|fbs|fpg/, 'Fasting sugar'], [/(post ?prandial|pp(bs)?|2 ?h|after meal)/, 'After-meal sugar'], [/random (blood )?(sugar|glucose)|rbs/, 'Random sugar'],
+  [/^amh|anti.?m(u|ü)llerian/, 'AMH'], [/^lh\b|luteini/, 'LH'], [/^fsh\b|follicle stimulating/, 'FSH'], [/prolactin|^prl\b/, 'Prolactin'],
+  [/(beta.?)?hcg/, 'Beta-hCG'], [/vitamin ?d|25.?oh/, 'Vitamin D'], [/vitamin ?b12|cobalamin/, 'Vitamin B12'], [/ferritin/, 'Ferritin'],
+  [/platelet/, 'Platelets'], [/^(total )?(wbc|tlc|leucocyte|leukocyte|white blood)/, 'WBC'], [/testosterone/, 'Testosterone'], [/estradiol|^e2\b/, 'Estradiol'],
+  [/progesterone/, 'Progesterone'], [/^(serum )?creatinine/, 'Creatinine'], [/uric acid/, 'Uric acid'], [/^(total )?cholesterol/, 'Cholesterol'], [/triglycer/, 'Triglycerides']
+];
+const LAB_ORDER = ['Haemoglobin', 'TSH', 'Fasting sugar', 'After-meal sugar', 'HbA1c', 'AMH', 'LH', 'FSH', 'Prolactin', 'Beta-hCG', 'Vitamin D', 'Ferritin', 'Platelets'];
+function labName(raw) {
+  const t = String(raw || '').toLowerCase().replace(/[()\[\],:.]/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const [re, name] of LAB_ALIASES) if (re.test(t)) return name;
+  return String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+}
+function labSeries(reports) {
+  const by = new Map();
+  for (const r of reports) {
+    const date = r.reportDate || (D && D.localDateStr ? D.localDateStr(new Date(r.uploadedAt)) : new Date(r.uploadedAt).toISOString().slice(0, 10));
+    for (const x of r.results || []) {
+      const m = String(x.value || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+      if (!m || !x.name) continue;
+      const name = labName(x.name), v = parseFloat(m[0]);
+      if (!Number.isFinite(v)) continue;
+      const s = by.get(name) || { name, unit: x.unit || '', refRange: x.refRange || '', points: [] };
+      const flag = ['high', 'low', 'abnormal'].includes(x.flag) ? x.flag : '';
+      const pt = { date, v, raw: String(x.value).trim(), flagged: !!flag, flag, flags: flag ? [`${flag[0].toUpperCase() + flag.slice(1)}${x.refRange ? ` (normal ${x.refRange})` : ''}`] : [], report: r.title, checked: r.reviewStatus === 'reviewed' };
+      const same = s.points.findIndex(p => p.date === date);
+      if (same >= 0) s.points[same] = pt; else s.points.push(pt);
+      if (!s.unit && x.unit) s.unit = x.unit; if (x.refRange) s.refRange = x.refRange;
+      by.set(name, s);
+    }
+  }
+  const rank = n => { const i = LAB_ORDER.indexOf(n); return i < 0 ? 99 : i; };
+  return [...by.values()].map(s => ({ ...s, points: s.points.sort((a, b) => a.date < b.date ? -1 : 1) }))
+    .sort((a, b) => (b.points.length >= 2) - (a.points.length >= 2) || rank(a.name) - rank(b.name) || b.points.length - a.points.length).slice(0, 16);
+}
+
 function progressMessage(ep, pr) {
   const L = [`📈 *Your weekly update* · ${ep.clinicName || 'Gynae Care'}`];
   if (pr.pregnancy?.label) L.push(`🤰 You are *${pr.pregnancy.label}* pregnant (due ${fmtDay(pr.pregnancy.edd)})`);
@@ -1099,4 +1147,4 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
   return true;
 }
 
-module.exports = { runReportAI, retryReportReadings, mount, handleWhatsAppReply, gynTick, parseCheckinText, buildProgress, sendDigest, processCampaigns, aiSummary, generateAllDoses, ancStatus };
+module.exports = { labSeries, labName, runReportAI, retryReportReadings, mount, handleWhatsAppReply, gynTick, parseCheckinText, buildProgress, sendDigest, processCampaigns, aiSummary, generateAllDoses, ancStatus };
