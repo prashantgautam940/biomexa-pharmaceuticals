@@ -116,7 +116,7 @@ const reportSchema = new S({
   category: String, title: String, reportDate: String,
   files: [{ fileName: String, fileType: String, fileData: String }],
   patientNote: String,
-  aiSummary: String, aiStatus: { type: String, default: 'pending' },
+  aiSummary: String, aiStatus: { type: String, default: 'pending' }, aiStartedAt: Date, aiAttempts: { type: Number, default: 0 }, aiError: String,
   results: [{ _id: false, name: String, value: String, unit: String, refRange: String, flag: String }],
   detectedType: String, resultsSource: { type: String, default: 'none' }, extractStatus: { type: String, default: 'pending' },
   reviewStatus: { type: String, default: 'awaiting_review' },

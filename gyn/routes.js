@@ -69,7 +69,17 @@ async function smartSend(rawSend, phone, text, opts = {}) {
     const t = await D.sendGynUpdateTemplate(phone, opts.title || title, opts.details || body).catch(() => ({ success: false }));
     if (t && t.success) return t;
   }
-  return rawSend(phone, text);
+  // Outside the 24-hour window Meta drops free text (MSG91 still answers "sent"), so don't pretend:
+  // report it as not delivered and let the caller offer another way.
+  console.log(`ℹ️ Gynae Care: …${String(phone).slice(-4)} hasn't messaged Biomexa in 24 h and the gyn_care_update template isn't approved yet — not sent: ${title}`);
+  return { success: false, windowClosed: true };
+}
+// A one-tap link the clinic can send from its own WhatsApp. When the patient taps it she messages the
+// Biomexa number, which opens the 24-hour window, and Biomexa replies straight away.
+function joinLink(ep, keyword = 'CHECKIN') {
+  const biomexa = `https://wa.me/${D.WA_NUMBER}?text=${encodeURIComponent(keyword)}`;
+  const text = `Hi ${firstName(ep.patientName)}, this is ${ep.clinicName}. Please tap this link and press Send, so Biomexa can send you your daily check-in and reminders on WhatsApp:\n${biomexa}`;
+  return `https://wa.me/${String(ep.patientPhone).replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 }
 
 async function clinicOf(req) {
@@ -430,6 +440,7 @@ let lastGen = null;
 async function gynTick() {
   const now = new Date(), t = today(), hour = now.getHours();
   if (lastGen !== t) { lastGen = t; await generateAllDoses(); }
+  fire(retryReportReadings());
 
   // Medicine reminders (catch up anything due in the last 3 hours; snoozed doses wait).
   const since = new Date(now - 3 * 36e5);
@@ -535,6 +546,49 @@ async function gynTick() {
       }
     }
   }
+}
+
+// ---------- AI reading of an uploaded report ----------
+// Claimed (so a restart or two servers never read the same report twice), time-limited, and retried:
+// a reading cut off by a server restart or a slow AI provider is picked up again by the scheduler.
+const AI_TIMEOUT_MS = 150e3;
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} took longer than ${Math.round(ms / 1000)} s`)), ms))]);
+async function runReportAI(reportId, { notify = false, force = false } = {}) {
+  const stale = new Date(Date.now() - AI_TIMEOUT_MS - 30e3);
+  const report = await GynReport.findOneAndUpdate(
+    { _id: reportId, ...(force ? {} : { $or: [{ aiStatus: 'pending' }, { aiStatus: 'running', aiStartedAt: { $lt: stale } }] }) },
+    { aiStatus: 'running', aiStartedAt: new Date(), $inc: { aiAttempts: 1 } }, { new: true });
+  if (!report) return;
+  const t0 = Date.now();
+  console.log(`🔬 Gynae report AI reading started: ${report.title} (attempt ${report.aiAttempts})`);
+  try {
+    const files = report.files.map(f => ({ fileName: f.fileName, fileType: f.fileType, fileData: f.fileData }));
+    const patient = await D.Patient.findOne({ phone: { $in: D.phoneVariants(report.patientPhone) } });
+    const docType = report.category === 'ultrasound' && files.every(f => f.fileType !== 'application/pdf') ? 'imaging' : 'prescription';
+    const [ai, ex] = await Promise.all([
+      withTimeout(D.analyzeDocument(files, patient?.preferredLanguage || 'English', docType, 'patient', patient), AI_TIMEOUT_MS, 'AI reading').catch(err => ({ ok: false, reason: err.message })),
+      D.extractReportResults ? withTimeout(D.extractReportResults(files), AI_TIMEOUT_MS, 'Result extraction').catch(err => ({ ok: false, reason: err.message })) : { ok: false, reason: 'not_configured' }
+    ]);
+    const failed = ai.reason === 'not_configured' ? 'not_configured' : 'failed';
+    const up = { aiStatus: ai.ok ? 'done' : (report.aiAttempts < 3 && failed === 'failed' ? 'pending' : failed), aiError: ai.ok ? '' : String(ai.reason || 'AI reading failed').slice(0, 200) };
+    if (ai.ok) up.aiSummary = ai.analysis;
+    if (ex.ok && ex.tests?.length) Object.assign(up, { results: ex.tests.slice(0, 60), detectedType: ex.reportType || '', resultsSource: 'ai', extractStatus: 'done' });
+    else if (!(report.results || []).length) up.extractStatus = ex.reason === 'not_configured' ? 'not_configured' : 'failed';
+    await GynReport.updateOne({ _id: report._id }, up);
+    console.log(`🔬 Gynae report AI reading ${ai.ok ? 'done' : 'failed: ' + up.aiError} in ${Math.round((Date.now() - t0) / 1000)} s · ${ex.ok ? (ex.tests || []).length + ' results' : 'no results table'}${up.aiStatus === 'pending' ? ' · will retry' : ''}`);
+    if (ai.ok && notify) {
+      const reading = String(ai.analysis).slice(0, 1400);
+      await say('gyn_updates', report.patientPhone, `📄 *Your report: ${report.title}*\n\n*Quick AI reading (not yet checked by your doctor):*\n${reading}\n\nYour doctor will review it and send you their findings.\n- Biomexa Gynae Care`, { title: `Your report: ${report.title}`, details: `Quick AI reading, not yet checked by your doctor: ${reading.replace(/\*/g, '')}` });
+    }
+  } catch (err) {
+    console.error('❌ Gynae report AI reading error:', err.message);
+    await GynReport.updateOne({ _id: report._id }, { aiStatus: report.aiAttempts < 3 ? 'pending' : 'failed', aiError: err.message.slice(0, 200) });
+  }
+}
+async function retryReportReadings() {
+  const stale = new Date(Date.now() - AI_TIMEOUT_MS - 30e3);
+  const stuck = await GynReport.find({ aiAttempts: { $lt: 3 }, $or: [{ aiStatus: 'pending', uploadedAt: { $lt: new Date(Date.now() - 60e3) } }, { aiStatus: 'running', aiStartedAt: { $lt: stale } }] }).select('_id').limit(2).lean();
+  for (const r of stuck) await runReportAI(r._id, { notify: true });
 }
 
 function mount(app, deps) {
@@ -711,22 +765,7 @@ function mount(app, deps) {
     const category = oneOf(req.body.category, Object.keys(REPORT_CATEGORIES), 'other');
     const report = await GynReport.create({ episodeId: String(ep._id), patientPhone: ep.patientPhone, doctorId: ep.doctorId, category, title: str(req.body.title, 120) || REPORT_CATEGORIES[category], reportDate: dayOk(req.body.reportDate),
       files: files.map(f => ({ fileName: str(f.fileName, 150), fileType: f.fileType, fileData: f.fileData })), patientNote: str(req.body.note, 1000) });
-    fire((async () => {
-      const patient = await D.Patient.findOne({ phone: { $in: D.phoneVariants(ep.patientPhone) } });
-      const [ai, ex] = await Promise.all([
-        D.analyzeDocument(files, patient?.preferredLanguage || 'English', category === 'ultrasound' && files.every(f => f.fileType !== 'application/pdf') ? 'imaging' : 'prescription', 'patient', patient).catch(() => ({ ok: false })),
-        D.extractReportResults ? D.extractReportResults(files).catch(() => ({ ok: false })) : { ok: false, reason: 'not_configured' }
-      ]);
-      const up = { aiStatus: ai.ok ? 'done' : (ai.reason === 'not_configured' ? 'not_configured' : 'failed') };
-      if (ai.ok) up.aiSummary = ai.analysis;
-      if (ex.ok && ex.tests?.length) Object.assign(up, { results: ex.tests.slice(0, 60), detectedType: ex.reportType || '', resultsSource: 'ai', extractStatus: 'done' });
-      else up.extractStatus = ex.reason === 'not_configured' ? 'not_configured' : 'failed';
-      await GynReport.updateOne({ _id: report._id }, up);
-      if (ai.ok) {
-        const reading = String(ai.analysis).slice(0, 1400);
-        await say('gyn_updates', ep.patientPhone, `📄 *Your report: ${report.title}*\n\n*Quick AI reading (not yet checked by your doctor):*\n${reading}\n\nYour doctor will review it and send you their findings.\n- Biomexa Gynae Care`, { title: `Your report: ${report.title}`, details: `Quick AI reading, not yet checked by your doctor: ${reading.replace(/\*/g, '')}` });
-      }
-    })());
+    fire(runReportAI(report._id, { notify: true }));
     const doctor = await doctorOf(ep);
     if (doctor) fire(say('gyn_updates', doctor.phone, `📄 New report from ${ep.patientName || ep.patientPhone}: ${report.title}.\nReview it: ${url('gynae-clinic.html')}`));
     res.json({ message: 'Report uploaded. Your doctor will review it, and a quick AI reading will appear in a minute.', report: { ...report.toObject(), files: report.files.map(f => ({ fileName: f.fileName, fileType: f.fileType })) } });
@@ -823,7 +862,7 @@ function mount(app, deps) {
     const doctor = await D.Doctor.findById(clinic.doctorId).select('name');
     const preg = pregnancy(ep);
     fire(say('gyn_updates', ep.patientPhone, `🩷 *Welcome to ${clinic.clinicName}'s care on Biomexa, ${firstName(name)}!*\n\n${dr(doctor?.name)} will follow your ${PROGRAMS[program].label.toLowerCase()} between visits.${preg?.label ? ` You are ${preg.label} pregnant (due ${fmtDay(preg.edd)}).` : ''}\n\nYou'll get medicine reminders and visit reminders here. Reply *CHECKIN* any time to tell your doctor how you feel.\n\nOpen your portal: ${url('gynae-auth.html')}${created ? '\n(First time? Tap "Forgot password" there to set your password using this WhatsApp number.)' : ''}\n\nReply *STOP* if you don't want these messages.\n- Biomexa Gynae Care`));
-    res.json({ message: `${name} added. She has been welcomed on WhatsApp.`, episode: ep, accountCreated: created });
+    res.json({ message: `${name} added.`, episode: ep, accountCreated: created, waLink: joinLink(ep, 'Hi Biomexa Gynae Care') });
   }));
   app.get(`${C}/patients/:id`, doctorAuth, wrap(async (req, res) => {
     const ep = await doctorEpisode(req); if (!ep) return res.status(404).json({ message: 'Patient not found.' });
@@ -867,7 +906,9 @@ function mount(app, deps) {
   app.post(`${C}/patients/:id/checkin-request`, doctorAuth, wrap(async (req, res) => {
     const ep = await doctorEpisode(req); if (!ep || ep.status !== 'active') return res.status(404).json({ message: 'Patient not found.' });
     const r = await sendCheckinPrompt(ep);
-    res.json({ message: r && r.success ? 'Check-in request sent on WhatsApp.' : 'Could not reach her on WhatsApp right now.' });
+    if (r && r.success) return res.json({ message: 'Check-in request sent on WhatsApp.' });
+    res.json({ windowClosed: true, waLink: joinLink(ep),
+      message: `WhatsApp only lets Biomexa message ${firstName(ep.patientName)} within 24 hours of her last message to Biomexa. Opening your WhatsApp with a one-tap link for her: when she taps it and presses Send, she gets the check-in at once.` });
   }));
   app.post(`${C}/patients/:id/medications`, doctorAuth, wrap(async (req, res) => {
     const ep = await doctorEpisode(req); if (!ep) return res.status(404).json({ message: 'Patient not found.' });
@@ -891,6 +932,14 @@ function mount(app, deps) {
     const r = isId(req.params.rid) ? await GynReport.findOne({ _id: req.params.rid, doctorId: String(req.doctor.id) }) : null;
     const f = r?.files?.[Number(req.params.idx)]; if (!f) return res.status(404).json({ message: 'File not found.' });
     res.json({ fileName: f.fileName, fileType: f.fileType, fileData: f.fileData });
+  }));
+  app.post(`${C}/reports/:rid/reread`, doctorAuth, wrap(async (req, res) => {
+    const r = isId(req.params.rid) ? await GynReport.findOne({ _id: req.params.rid, doctorId: String(req.doctor.id) }).select('aiStatus aiStartedAt') : null;
+    if (!r) return res.status(404).json({ message: 'Report not found.' });
+    if (r.aiStatus === 'running' && Date.now() - new Date(r.aiStartedAt) < 60e3) return res.json({ message: 'The AI is reading it now. It usually takes under a minute.' });
+    await GynReport.updateOne({ _id: r._id }, { aiStatus: 'pending', aiAttempts: 0 });
+    fire(runReportAI(r._id, { force: true }));
+    res.json({ message: 'Reading the report again. This usually takes under a minute.' });
   }));
   app.patch(`${C}/reports/:rid/review`, doctorAuth, wrap(async (req, res) => {
     const r = isId(req.params.rid) ? await GynReport.findOne({ _id: req.params.rid, doctorId: String(req.doctor.id) }) : null;
@@ -1050,4 +1099,4 @@ async function handleWhatsAppReply({ phone, convo, buttonText, freeText }) {
   return true;
 }
 
-module.exports = { mount, handleWhatsAppReply, gynTick, parseCheckinText, buildProgress, sendDigest, processCampaigns, aiSummary, generateAllDoses, ancStatus };
+module.exports = { runReportAI, retryReportReadings, mount, handleWhatsAppReply, gynTick, parseCheckinText, buildProgress, sendDigest, processCampaigns, aiSummary, generateAllDoses, ancStatus };

@@ -196,6 +196,7 @@
     <div class="card mt">
       <div class="spread"><div><span class="eyebrow" id="dProg"></span><h2 id="dName"></h2><p class="sub" id="dMeta"></p></div>
         <div class="row"><span id="dRisk"></span><button class="btn btn-ghost btn-sm" id="askCheckin">Ask for check-in</button><a class="btn btn-ghost btn-sm" id="dWa" target="_blank" rel="noopener">WhatsApp</a></div></div>
+      <div id="dWelcomeBox" class="notice info hidden"><b>One step left:</b> WhatsApp only lets Biomexa message a patient after she has messaged Biomexa once. Send her this link from your WhatsApp; when she taps it and presses Send, her reminders and check-ins start. <a class="btn btn-primary btn-sm" id="dWelcome" target="_blank" rel="noopener">Send link on WhatsApp</a></div>
       <div id="dAccept" class="notice info hidden">This patient asked to join your clinic. <button class="btn btn-primary btn-sm" data-decide="accept">Accept</button> <button class="btn btn-ghost btn-sm" data-decide="decline">Decline</button></div>
       <div id="dStepper" class="mt"></div>
     </div>
@@ -511,14 +512,16 @@ $('addForm').addEventListener('submit', async e => {
   $('addSubmit').disabled = true;
   try {
     const r = await call('/api/gyn/clinic/patients', { method: 'POST', body: { name: $('aName').value, phone, program: $('aProg').value, age: $('aAge').value, lmpDate: $('aLmp').value, eddDate: $('aEdd').value, lastPeriodStart: $('aPeriod').value, cycleLengthDays: $('aCycle').value, nextVisitDate: $('aVisit').value, condition: $('aCond').value, highRisk: $('aHigh').checked, consent: true } });
-    IVF.toast(r.message); addOpen(false); loadDash(); openPatient(r.episode._id);
+    addOpen(false); loadDash(); await openPatient(r.episode._id);
+    $('dWelcome').href = r.waLink; $('dWelcomeBox').classList.remove('hidden');
+    IVF.toast(r.message + ' Send her the WhatsApp link so reminders can reach her.');
   } catch (err) { fail('addErr', err.message); } finally { $('addSubmit').disabled = false; }
 });
 
 // ---------- patient file ----------
 async function openPatient(id, tab = 'overview') {
   try { cur = await call('/api/gyn/clinic/patients/' + id); } catch (err) { return IVF.toast(err.message, true); }
-  show('detailView'); renderDetail(); ptab(tab);
+  show('detailView'); $('dWelcomeBox').classList.add('hidden'); renderDetail(); ptab(tab);
 }
 $('backBtn').onclick = () => { clearInterval(msgTimer); show('dashView'); loadDash(); };
 function renderDetail() {
@@ -566,7 +569,16 @@ $('aiBtn').onclick = async () => {
   try { const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/ai-summary`, { method: 'POST' }); $('aiBox').textContent = r.summary + `\n\n— ${r.source === 'ai' ? 'AI' : 'Auto'} summary, just now`; }
   catch (err) { $('aiBox').textContent = err.message; } finally { $('aiBtn').disabled = false; $('aiBtn').textContent = '✨ Summarise'; }
 };
-$('askCheckin').onclick = async () => { try { const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/checkin-request`, { method: 'POST' }); IVF.toast(r.message); } catch (err) { IVF.toast(err.message, true); } };
+$('askCheckin').onclick = async () => {
+  // Open a tab now (inside the click) so the browser doesn't block it; fill it in once we know.
+  const tab = window.open('', '_blank');
+  try {
+    const r = await call(`/api/gyn/clinic/patients/${cur.episode._id}/checkin-request`, { method: 'POST' });
+    if (r.waLink && tab) tab.location.href = r.waLink; else if (tab) tab.close();
+    if (r.waLink && !tab) location.href = r.waLink;
+    IVF.toast(r.message);
+  } catch (err) { if (tab) tab.close(); IVF.toast(err.message, true); }
+};
 
 function ptab(name) {
   document.querySelectorAll('[data-ptab]').forEach(t => t.classList.toggle('active', t.dataset.ptab === name));
@@ -598,10 +610,29 @@ $('medForm').addEventListener('submit', async e => {
   catch (err) { IVF.toast(err.message, true); }
 });
 const resRow = (x = {}) => `<tr class="flag-${x.flag || 'normal'}"><td><input value="${IVF.esc(x.name || '')}" data-k="name" aria-label="Test"></td><td><input value="${IVF.esc(x.value || '')}" data-k="value" aria-label="Value"></td><td><input value="${IVF.esc(x.unit || '')}" data-k="unit" aria-label="Unit"></td><td><input value="${IVF.esc(x.refRange || '')}" data-k="refRange" aria-label="Normal range"></td><td><select data-k="flag" aria-label="Flag">${['', 'normal', 'high', 'low', 'abnormal'].map(f => `<option value="${f}" ${f === (x.flag || '') ? 'selected' : ''}>${f || '—'}</option>`).join('')}</select></td></tr>`;
+function aiState(r) {
+  const btn = label => `<button class="btn btn-ghost btn-sm" type="button" data-reread="${r._id}">${label}</button>`;
+  if (r.aiSummary && r.aiStatus === 'done') return `<div class="row mt small muted">${r.results?.length ? `${r.results.length} results read by AI.` : 'No results table found in this report.'} ${btn('↻ Read again')}</div>`;
+  if (r.aiStatus === 'running' || r.aiStatus === 'pending') return `<div class="row mt small muted"><span>⏳ AI is reading the report${r.aiAttempts > 1 ? ` (try ${r.aiAttempts})` : ''}… usually under a minute.</span> ${Date.now() - new Date(r.aiStartedAt || r.uploadedAt) > 90e3 ? btn('↻ Read again') : ''}</div>`;
+  if (r.aiStatus === 'not_configured') return '<p class="small muted mt">AI reading is not set up on the server. You can type the results below.</p>';
+  if (r.aiStatus === 'failed') return `<div class="notice watch small mt">The AI couldn't read this report${r.aiError ? ` (${IVF.esc(r.aiError)})` : ''}. ${btn('↻ Try again')} or type the results below.</div>`;
+  return '';
+}
+let repPoll = null;
+function pollReports() {
+  clearTimeout(repPoll);
+  if (!cur || !cur.reports.some(r => r.aiStatus === 'pending' || r.aiStatus === 'running')) return;
+  repPoll = setTimeout(async () => {
+    if ($('ptab-reports').classList.contains('hidden') || !cur) return;
+    try { const fresh = await call('/api/gyn/clinic/patients/' + cur.episode._id); const was = cur.reports.map(r => r.aiStatus).join(); cur = fresh; if (cur.reports.map(r => r.aiStatus).join() !== was) renderReports(); } catch {}
+    pollReports();
+  }, 8000);
+}
 function renderReports() {
   $('dReports').innerHTML = cur.reports.length ? cur.reports.map(r => `<div class="item" data-rep="${r._id}"><div class="spread"><div><div class="title">${IVF.esc(r.title)}</div><div class="small muted">${IVF.fmtDate(r.reportDate || r.uploadedAt)}${r.detectedType ? ' · ' + IVF.esc(r.detectedType) : ''}${r.patientNote ? ' · "' + IVF.esc(r.patientNote) + '"' : ''}</div></div>${r.reviewStatus === 'reviewed' ? '<span class="badge b-ok">Reviewed</span>' : '<span class="badge b-watch">To review</span>'}</div>
     <div class="row mt">${r.files.map((f, i) => `<button class="btn btn-ghost btn-sm" type="button" data-file="${r._id}" data-i="${i}">📎 ${IVF.esc(f.fileName)}</button>`).join('')}</div>
-    ${r.aiSummary ? `<details class="mt"><summary class="small"><b>AI reading</b></summary><div class="pre small mt">${IVF.rich(r.aiSummary)}</div></details>` : r.aiStatus === 'pending' ? '<p class="small muted">AI reading in progress…</p>' : ''}
+    ${r.aiSummary ? `<details class="mt"><summary class="small"><b>AI reading</b></summary><div class="pre small mt">${IVF.rich(r.aiSummary)}</div></details>` : ''}
+    ${aiState(r)}
     <form class="mt" data-review="${r._id}"><div class="small"><b>Results</b> ${r.resultsSource === 'ai' ? '(read by AI, please check)' : ''}</div>
       <div class="table-wrap"><table class="res-table mt"><thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Normal range</th><th>Flag</th></tr></thead><tbody>${(r.results || []).map(resRow).join('') || resRow()}</tbody></table></div>
       <button class="btn btn-ghost btn-sm mt" type="button" data-addrow>+ Row</button>
@@ -609,8 +640,10 @@ function renderReports() {
       <div class="field"><label>Advice</label><textarea name="a" rows="2" maxlength="2000">${IVF.esc(r.doctorAdvice || '')}</textarea></div>
       <label class="check"><input type="checkbox" name="fu" ${r.needsFollowUp ? 'checked' : ''}><span>Ask her to book a follow-up</span></label>
       <button class="btn btn-primary btn-sm mt" type="submit">${r.reviewStatus === 'reviewed' ? 'Update review' : 'Save review and send to patient'}</button></form></div>`).join('') : '<div class="empty small">No reports yet.</div>';
+  pollReports();
 }
 $('dReports').addEventListener('click', async e => {
+  const rr = e.target.closest('[data-reread]'); if (rr) { rr.disabled = true; try { const x = await call(`/api/gyn/clinic/reports/${rr.dataset.reread}/reread`, { method: 'POST' }); IVF.toast(x.message); cur = await call('/api/gyn/clinic/patients/' + cur.episode._id); renderReports(); } catch (err) { IVF.toast(err.message, true); rr.disabled = false; } return; }
   const f = e.target.closest('[data-file]'); if (f) { try { IVF.showFile(await call(`/api/gyn/clinic/reports/${f.dataset.file}/file/${f.dataset.i}`)); } catch (err) { IVF.toast(err.message, true); } }
   const a = e.target.closest('[data-addrow]'); if (a) a.previousElementSibling.querySelector('tbody').insertAdjacentHTML('beforeend', resRow());
 });
