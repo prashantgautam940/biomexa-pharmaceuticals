@@ -81,7 +81,7 @@ const GYN = {
     if (!labs.length) empty(card(lg, 'No report results yet', '', true), audience === 'doctor' ? 'Results read from uploaded reports, or typed in when you review one, are plotted here.' : 'When you upload a report, its results (like Hb, TSH or sugar) are plotted here so you can see them change.');
     for (const l of labs.filter(l => l.points.length >= 2)) {
       c = card(lg, l.name, [l.unit, l.refRange && `normal ${l.refRange}`].filter(Boolean).join(' · '));
-      IVFCharts.timeChart(c, { ...base, range: { from: l.points[0].date < base.range.from ? l.points[0].date : base.range.from, to: base.range.to }, title: l.name, series: [{ name: l.name, color: C.s1, points: l.points }], unit: l.unit, height: 170, tipExtra: p => `${p.report}${p.checked ? ' · checked by doctor' : ' · read by AI'}` });
+      IVFCharts.timeChart(c, { ...base, range: { from: l.points[0].date, to: l.points[l.points.length - 1].date > base.range.to ? l.points[l.points.length - 1].date : base.range.to }, title: l.name, series: [{ name: l.name, color: C.s1, points: l.points }], unit: l.unit, height: 170, tipExtra: p => `${p.report}${p.checked ? ' · checked by doctor' : ' · read by AI'}` });
     }
     const singles = labs.filter(l => l.points.length < 2);
     if (singles.length) {

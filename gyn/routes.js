@@ -301,11 +301,9 @@ async function buildProgress(ep) {
     const a0 = l.points[0], a1 = l.points[l.points.length - 1];
     insights.push({ tone: a1.flagged ? 'watch' : 'good', icon: '🧪', text: `${l.name}: ${a0.raw}${l.unit ? ' ' + l.unit : ''} → ${a1.raw}${l.unit ? ' ' + l.unit : ''} (${fmtDay(a0.date)} to ${fmtDay(a1.date)})${a1.flagged ? `, still ${a1.flag}` : ''}.` });
   }
-  const labFrom = labs.flatMap(l => l.points.map(p => p.date)).sort()[0];
-  const rangeFrom = [from, labFrom].filter(Boolean).sort()[0];
   return {
     labs,
-    range: { from: rangeFrom < to ? rangeFrom : P.addDays(to, -6), to }, series, adherence, insights,
+    range: { from: from < to ? from : P.addDays(to, -6), to }, series, adherence, insights,
     summary: { latestWeight: w.length ? w[w.length - 1].v : null, adherencePct: taken + missed ? Math.round(100 * taken / (taken + missed)) : null, checkinDays7: days7, checkins: Object.keys(lastPerDay).length },
     pregnancy: preg, nextPeriod: nextPeriod(ep), periods: ep.periods || []
   };
